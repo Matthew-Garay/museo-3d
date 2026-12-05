@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Museo Umbral</title>
-<meta name="description" content="Recorrido 3D por una sala con ocho obras maestras de dominio público y la ficha de cada una.">
+<meta name="description" content="Recorrido 3D por una sala con obras maestras de dominio público y la ficha de cada una.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -87,7 +87,7 @@
 <section id="intro" aria-labelledby="titulo">
   <div>
     <h1 id="titulo"><span>Sala de los maestros</span>Museo Umbral</h1>
-    <p>Ocho obras que cambiaron la pintura, en una sala que puedes recorrer. Toca un cuadro para leer su historia.</p>
+    <p>Obras que cambiaron la pintura, en una sala que puedes recorrer. Toca un cuadro para leer su historia.</p>
     <button class="enter" id="entrar">Entrar a la sala</button>
   </div>
 </section>
@@ -144,6 +144,12 @@ const OBRAS = [
   { img: 'img/venus.jpg', titulo: 'El nacimiento de Venus', autor: 'Sandro Botticelli', fecha: 'c. 1485', tecnica: 'Temple sobre lienzo', medidas: '172,5 × 278,9 cm', coleccion: 'Galería Uffizi, Florencia',
     texto: 'La diosa llega a la orilla sobre una concha, empujada por el viento Céfiro. Fue uno de los primeros grandes desnudos de tema mitológico desde la Antigüedad.',
     detalle: 'A la derecha, una de las Horas la espera con un manto bordado de flores para cubrirla.' },
+  { img: 'img/gioconda.jpg', titulo: 'La Gioconda', autor: 'Leonardo da Vinci', fecha: 'c. 1503–1519', tecnica: 'Óleo sobre tabla de álamo', medidas: '77 × 53 cm', coleccion: 'Museo del Louvre, París',
+    texto: 'Probablemente retrata a Lisa Gherardini, esposa de un comerciante florentino. Leonardo nunca la entregó: la siguió retocando durante años y se la llevó consigo a Francia. Su fama mundial despegó cuando la robaron del Louvre en 1911.',
+    detalle: 'Las comisuras de la boca y los ojos no tienen líneas, solo sombras difuminadas (sfumato). Por eso la sonrisa parece cambiar según dónde mires.' },
+  { img: 'img/grito.jpg', titulo: 'El grito', autor: 'Edvard Munch', fecha: '1893', tecnica: 'Óleo, temple y pastel sobre cartón', medidas: '91 × 73 cm', coleccion: 'Museo Nacional, Oslo',
+    texto: 'Munch contó que paseaba al atardecer cuando el cielo se volvió rojo sangre y sintió «un grito infinito que atravesaba la naturaleza». La figura no grita: se tapa los oídos. Hizo varias versiones de la escena.',
+    detalle: 'En la esquina superior izquierda hay una frase a lápiz casi invisible: «Solo pudo haberlo pintado un loco». En 2021 el museo confirmó que la escribió el propio Munch.' },
 ];
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -210,18 +216,25 @@ for (const s of [-1, 1]) {
 const bench = new THREE.Mesh(new THREE.BoxGeometry(1, .45, 3.2), new THREE.MeshStandardMaterial({ color: '#2a211a', roughness: .5 }));
 bench.position.y = .225; scene.add(bench);
 
-// Cuadros: 4 en cada pared larga
+// Huecos en orden de recorrido: pared izquierda hacia el fondo, derecha de vuelta, y el centro de la pared del fondo.
+// ry = giro del cuadro; su normal (sin ry, 0, cos ry) apunta al interior de la sala.
 const loader = new THREE.TextureLoader();
 const frameMat = new THREE.MeshStandardMaterial({ color: '#B8924A', metalness: .6, roughness: .35 });
 const paintings = [];
-const ZS = [-8.5, -2.8, 2.8, 8.5];
+const ZS = [10, 5, 0, -5, -10];
+const WX = ROOM.w / 2 - .06;
+const SLOTS = [
+  ...ZS.map(z => ({ x: -WX, z, ry: Math.PI / 2 })),
+  ...ZS.slice().reverse().map(z => ({ x: WX, z, ry: -Math.PI / 2 })),
+  { x: 0, z: -ROOM.l / 2 + .06, ry: 0 },
+];
+console.assert(OBRAS.length <= SLOTS.length, 'Hay más obras que huecos en la sala');
 OBRAS.forEach((obra, i) => {
-  const left = i < 4;
-  const x = left ? -ROOM.w / 2 + .06 : ROOM.w / 2 - .06;
-  const z = left ? ZS[i] : ZS[7 - i]; // el recorrido da la vuelta a la sala
+  const { x, z, ry } = SLOTS[i];
+  const nx = Math.sin(ry), nz = Math.cos(ry);
   const group = new THREE.Group();
   group.position.set(x, 2.1, z);
-  group.rotation.y = left ? Math.PI / 2 : -Math.PI / 2;
+  group.rotation.y = ry;
   const canvasMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: '#555' }));
   canvasMesh.position.z = .035; // delante de la cara frontal del marco (z = .03) para evitar parpadeo
   const frame = new THREE.Mesh(new THREE.BoxGeometry(1, 1, .06), frameMat);
@@ -243,12 +256,11 @@ OBRAS.forEach((obra, i) => {
   fit(1.3);
 
   const spot = new THREE.SpotLight('#fff1d6', 40, 8, .45, .6, 1.6);
-  const dir = left ? 1 : -1;
-  spot.position.set(x + dir * 2.2, ROOM.h - .1, z);
+  spot.position.set(x + nx * 2.2, ROOM.h - .1, z + nz * 2.2);
   spot.target = group; scene.add(spot);
 
   canvasMesh.userData.index = i;
-  paintings.push({ mesh: canvasMesh, group, viewPos: new THREE.Vector3(x + dir * 3.6, EYE, z), yaw: left ? Math.PI / 2 : -Math.PI / 2 });
+  paintings.push({ mesh: canvasMesh, group, viewPos: new THREE.Vector3(x + nx * 3.6, EYE, z + nz * 3.6), yaw: ry });
 });
 
 // Controles: arrastrar para mirar, teclado para caminar, clic para ir a una obra
