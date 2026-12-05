@@ -44,5 +44,7 @@ Todas las obras son de dominio público. Las reproducciones provienen de Wikimed
 | Impresión, sol naciente (1872) | Claude Monet | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg) |
 | El beso (1907–1908) | Gustav Klimt | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg) |
 | El nacimiento de Venus (c. 1485) | Sandro Botticelli | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg) |
+| La Gioconda (c. 1503–1519) | Leonardo da Vinci | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg) |
+| El grito (1893) | Edvard Munch | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg) |
 
 "Museo Umbral" es un museo ficticio creado para este proyecto.
