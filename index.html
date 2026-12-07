@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Museo Umbral</title>
-<meta name="description" content="Recorrido 3D por una galería con obras maestras de dominio público a tamaño real, con la cartela y la ficha de cada una.">
+<meta name="description" content="Recorrido 3D por dos salas con obras maestras de dominio público a tamaño real, con la cartela y la ficha de cada una.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -12,24 +12,33 @@
   :root {
     --wall: #262F40;
     --gilt: #C9A24E;
+    --gilt-hover: #D8B262;
     --card: #FAFAF7;
     --ink: #1C1F1D;
     --muted: #5B625D;
+    --rule: #E2E3DE;
     --night: #12161F;
+    --panel: rgba(18,22,31,.8);
+    --panel-text: #D5D9E0;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); }
   body { font: 16px/1.5 "Instrument Sans", system-ui, sans-serif; }
   canvas { display: block; touch-action: none; cursor: grab; }
   canvas:active { cursor: grabbing; }
+  canvas:focus-visible { outline: 3px solid var(--gilt); outline-offset: -3px; }
   button { font: inherit; cursor: pointer; }
   :focus-visible { outline: 3px solid var(--gilt); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+
+  .btn { background: var(--gilt); color: var(--ink); border: 0; padding: .6rem 1rem; font-weight: 600; border-radius: 2px; min-height: 44px; }
+  .btn:hover { background: var(--gilt-hover); }
 
   /* Entrada */
   #intro {
     position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
     background: radial-gradient(ellipse at center, rgba(18,22,31,.5), rgba(18,22,31,.92));
-    color: var(--card); text-align: center; z-index: 3; transition: opacity .8s;
+    color: var(--card); text-align: center; z-index: 4; transition: opacity .8s;
   }
   #intro.hidden { opacity: 0; pointer-events: none; }
   #intro h1 {
@@ -37,46 +46,80 @@
     margin: 0 0 .3em; letter-spacing: -.02em;
   }
   #intro h1 span { display: block; font-size: .32em; letter-spacing: .02em; color: var(--gilt); margin-bottom: .6em; }
-  #intro p { max-width: 36ch; margin: 0 auto 1.6rem; color: #D5D9E0; }
-  .enter {
-    background: var(--gilt); color: var(--ink); border: 0; padding: .8rem 2rem; font-weight: 600; border-radius: 2px;
-  }
-  .enter:hover { background: #D8B262; }
+  #intro p { max-width: 38ch; margin: 0 auto 1.6rem; color: var(--panel-text); }
+  #intro .btn { padding: .8rem 2rem; }
+  #intro .carga { margin: 1.1rem auto 0; font-size: .85rem; color: #AEB4BF; }
+  #intro progress { display: block; margin: .5rem auto 0; }
+  progress { appearance: none; width: 220px; height: 4px; border: 0; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+  progress::-webkit-progress-bar { background: rgba(255,255,255,.15); }
+  progress::-webkit-progress-value { background: var(--gilt); }
+  progress::-moz-progress-bar { background: var(--gilt); }
 
-  /* Ayuda de controles */
-  #help {
-    position: fixed; left: 16px; bottom: 16px; z-index: 1; margin: 0; padding: .6rem .9rem;
-    background: rgba(18,22,31,.75); color: #D5D9E0; font-size: .85rem; border-radius: 2px; max-width: calc(100% - 32px);
+  /* Barra inferior: sala actual, índice, carga y ayuda */
+  #barra {
+    position: fixed; left: 16px; bottom: 16px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: stretch; max-width: calc(100% - 32px);
   }
-  #help kbd { font: inherit; color: var(--card); font-weight: 600; }
+  .chip { margin: 0; padding: .6rem .9rem; background: var(--panel); color: var(--panel-text); font-size: .85rem; border-radius: 2px; display: flex; align-items: center; }
+  #sala { color: var(--card); font-weight: 600; }
+  #aviso { color: var(--card); }
+  .chip kbd { font: inherit; color: var(--card); font-weight: 600; }
+  .touch { display: none; }
+  @media (pointer: coarse) { .mouse { display: none; } .touch { display: inline; } }
 
   /* Ficha tipo cartela */
   #ficha {
     position: fixed; z-index: 2; background: var(--card); color: var(--ink);
     top: 16px; right: 16px; bottom: 16px; width: min(400px, calc(100% - 32px));
-    padding: 2rem 2rem 1.5rem; overflow-y: auto; border-radius: 2px;
+    padding: 1.5rem 2rem 1.5rem; overflow-y: auto; border-radius: 2px;
     box-shadow: 0 20px 60px rgba(0,0,0,.45);
     transform: translateX(calc(100% + 24px)); transition: transform .45s cubic-bezier(.2,.8,.2,1);
     display: flex; flex-direction: column;
   }
   #ficha.open { transform: none; }
-  #ficha .pos { color: var(--muted); font-size: .85rem; margin: 0 0 1.5rem; }
+  .ficha-cab { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding-right: 44px; margin-bottom: 1rem; }
+  #ficha .pos { color: var(--muted); font-size: .85rem; margin: 0; }
+  .plegar { display: none; margin-left: auto; background: transparent; border: 1px solid #C9CCC6; color: var(--ink); border-radius: 2px; padding: .4rem .8rem; min-height: 44px; font-size: .85rem; }
+  .ficha-cuerpo { display: flex; flex-direction: column; flex: 1; }
   #ficha h2 { font: italic 400 2rem/1.15 "Libre Caslon Text", serif; margin: 0 0 .4rem; }
+  #ficha h2:focus { outline: none; }
   #ficha .autor { font: 700 1.05rem/1.4 "Libre Caslon Text", serif; margin: 0 0 1.25rem; }
   #ficha dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; margin: 0 0 1.5rem; font-size: .9rem; }
   #ficha dt { color: var(--muted); }
   #ficha dd { margin: 0; }
   #ficha .texto { font: 400 1rem/1.7 "Libre Caslon Text", serif; margin: 0 0 1rem; max-width: 60ch; }
   #ficha .detalle { border-left: 3px solid var(--gilt); padding-left: 1rem; font-size: .92rem; color: #2E3430; margin: 0 0 1.5rem; }
-  #ficha nav { margin-top: auto; display: flex; gap: .5rem; padding-top: 1rem; border-top: 1px solid #E2E3DE; }
+  #ficha nav { margin-top: auto; display: flex; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
   #ficha nav button { flex: 1; padding: .7rem .5rem; border: 1px solid #C9CCC6; background: transparent; color: var(--ink); border-radius: 2px; min-height: 44px; }
-  #ficha nav button:hover { background: #EFEFEA; }
-  #ficha .cerrar { position: absolute; top: .75rem; right: .75rem; width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.6rem; line-height: 1; color: var(--muted); }
+  #ficha nav button:hover, .plegar:hover { background: #EFEFEA; }
+  .cerrar { position: absolute; top: .75rem; right: .75rem; width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.6rem; line-height: 1; color: var(--muted); }
+
+  /* Índice de obras */
+  #indice {
+    width: min(560px, calc(100% - 32px)); max-height: min(80vh, 760px); padding: 0; border: 0; border-radius: 2px;
+    background: var(--card); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  }
+  #indice[open] { display: flex; flex-direction: column; }
+  #indice::backdrop { background: rgba(10,12,18,.65); }
+  .ind-cab { position: relative; padding: 1.5rem 4rem .75rem 1.5rem; }
+  .ind-cab h2 { font: 400 1.6rem/1.2 "Libre Caslon Text", serif; margin: 0; }
+  .buscar { display: block; padding: 0 1.5rem 1rem; }
+  .buscar span { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .3rem; }
+  .buscar input { width: 100%; font: inherit; padding: .6rem .75rem; min-height: 44px; border: 1px solid #C9CCC6; border-radius: 2px; background: #fff; color: var(--ink); }
+  #lista { overflow-y: auto; padding: 0 1.5rem 1.5rem; }
+  #lista h3 { font: 700 .95rem/1.4 "Libre Caslon Text", serif; color: var(--muted); margin: 1rem 0 .25rem; }
+  #lista button { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); padding: .6rem .25rem; min-height: 44px; color: var(--ink); }
+  #lista button:hover { background: #EFEFEA; }
+  #lista .t { display: block; font: italic 1.05rem/1.35 "Libre Caslon Text", serif; }
+  #lista .a { display: block; font-size: .85rem; color: var(--muted); }
+  #vacio { margin: 0; padding: 0 1.5rem 1.5rem; color: var(--muted); }
 
   @media (max-width: 640px) {
-    #ficha { top: auto; left: 16px; right: 16px; width: auto; max-height: 62vh; padding: 1.5rem 1.25rem 1rem; transform: translateY(calc(100% + 24px)); }
+    #ficha { top: auto; left: 16px; right: 16px; width: auto; max-height: 60vh; padding: 1rem 1.25rem 1rem; transform: translateY(calc(100% + 24px)); }
+    #ficha.open.min { transform: translateY(calc(100% - 72px)); }
     #ficha h2 { font-size: 1.6rem; }
-    #help { display: none; }
+    .plegar { display: block; }
+    #barra { top: 16px; bottom: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
     #ficha, #intro { transition: none; }
@@ -87,31 +130,57 @@
 <section id="intro" aria-labelledby="titulo">
   <div>
     <h1 id="titulo"><span>Galería de los maestros</span>Museo Umbral</h1>
-    <p>Obras que cambiaron la pintura, a su tamaño real, en una galería que puedes recorrer. Toca un cuadro o su cartela para leer su historia.</p>
-    <button class="enter" id="entrar">Entrar a la galería</button>
+    <p>Dos salas con obras que cambiaron la pintura, colgadas a su tamaño real. Recórrelas y toca un cuadro o su cartela para leer su historia.</p>
+    <button class="btn" id="entrar">Entrar a la galería</button>
+    <p class="carga" id="carga-texto" aria-live="polite">Cargando obras…</p>
+    <progress id="carga-barra" max="1" value="0" aria-label="Carga de las obras"></progress>
   </div>
 </section>
 
-<p id="help">Arrastra para mirar, <kbd>W A S D</kbd> o flechas para caminar, clic en un cuadro para ver su ficha.</p>
+<div id="barra">
+  <p class="chip" id="sala" aria-live="polite"></p>
+  <button class="btn" id="abrir-indice" aria-haspopup="dialog">Índice de obras</button>
+  <p class="chip" id="estado-carga" hidden></p>
+  <p class="chip" id="aviso" role="status" hidden></p>
+  <p class="chip" id="help">
+    <span class="mouse">Arrastra para mirar. <kbd>W A S D</kbd> o flechas para caminar y girar (<kbd>Mayús</kbd> corre), clic en el suelo para ir allí y <kbd>Enter</kbd> abre el cuadro que tienes delante.</span>
+    <span class="touch">Arrastra para mirar, toca el suelo para caminar y toca un cuadro para ver su ficha.</span>
+  </p>
+</div>
 
 <aside id="ficha" aria-live="polite" aria-label="Ficha de la obra" inert>
   <button class="cerrar" id="cerrar" aria-label="Cerrar ficha">×</button>
-  <p class="pos" id="f-pos"></p>
-  <h2 id="f-titulo"></h2>
-  <p class="autor" id="f-autor"></p>
-  <dl>
-    <dt>Fecha</dt><dd id="f-fecha"></dd>
-    <dt>Técnica</dt><dd id="f-tecnica"></dd>
-    <dt>Medidas</dt><dd id="f-medidas"></dd>
-    <dt>Colección</dt><dd id="f-coleccion"></dd>
-  </dl>
-  <p class="texto" id="f-texto"></p>
-  <p class="detalle" id="f-detalle"></p>
-  <nav aria-label="Recorrido de obras">
-    <button id="prev">Obra anterior</button>
-    <button id="next">Obra siguiente</button>
-  </nav>
+  <div class="ficha-cab">
+    <p class="pos" id="f-pos"></p>
+    <button class="plegar" id="plegar" aria-expanded="true" aria-controls="ficha-cuerpo">Ocultar ficha</button>
+  </div>
+  <div class="ficha-cuerpo" id="ficha-cuerpo">
+    <h2 id="f-titulo" tabindex="-1"></h2>
+    <p class="autor" id="f-autor"></p>
+    <dl>
+      <dt>Fecha</dt><dd id="f-fecha"></dd>
+      <dt>Técnica</dt><dd id="f-tecnica"></dd>
+      <dt>Medidas</dt><dd id="f-medidas"></dd>
+      <dt>Colección</dt><dd id="f-coleccion"></dd>
+    </dl>
+    <p class="texto" id="f-texto"></p>
+    <p class="detalle" id="f-detalle"></p>
+    <nav aria-label="Recorrido de obras">
+      <button id="prev">Obra anterior</button>
+      <button id="next">Obra siguiente</button>
+    </nav>
+  </div>
 </aside>
+
+<dialog id="indice" aria-labelledby="indice-titulo">
+  <div class="ind-cab">
+    <h2 id="indice-titulo">Índice de obras</h2>
+    <button class="cerrar" id="cerrar-indice" aria-label="Cerrar índice">×</button>
+  </div>
+  <label class="buscar"><span>Buscar por obra o artista</span><input type="search" id="buscar" autocomplete="off" autofocus></label>
+  <div id="lista"></div>
+  <p id="vacio" hidden></p>
+</dialog>
 
 <script type="importmap">
 { "imports": {
@@ -123,88 +192,128 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-// Orden del recorrido. pared: izq (maestros españoles), fondo, der (cronológico de vuelta a la entrada).
+// Orden del recorrido. Sala 1: Velázquez (izq) y Goya (der), de la entrada hacia la puerta.
+// Sala 2: izq de la puerta al fondo, El Bosco en el fondo y der de vuelta a la puerta. marco: oro (por defecto), negro o madera.
 // medidas siempre "alto × ancho cm": se usan para colgar cada cuadro a su tamaño real.
 const OBRAS = [
-  { pared: 'izq', img: 'img/fragua.jpg', titulo: 'La fragua de Vulcano', autor: 'Diego Velázquez', fecha: '1630', tecnica: 'Óleo sobre lienzo', medidas: '223 × 290 cm', coleccion: 'Museo del Prado, Madrid',
+  { sala: 1, pared: 'izq', img: 'img/fragua.jpg', titulo: 'La fragua de Vulcano', autor: 'Diego Velázquez', fecha: '1630', tecnica: 'Óleo sobre lienzo', medidas: '223 × 290 cm', coleccion: 'Museo del Prado, Madrid',
     texto: 'Apolo entra en la fragua del dios herrero Vulcano para contarle que su esposa, Venus, le engaña con Marte. Velázquez la pintó en Roma, durante su primer viaje a Italia.',
     detalle: 'Mira las caras de los herreros: cada uno reacciona a la noticia con un gesto distinto, congelado a mitad de trabajo.' },
-  { pared: 'izq', img: 'img/lanzas.jpg', titulo: 'La rendición de Breda (Las lanzas)', autor: 'Diego Velázquez', fecha: '1634–1635', tecnica: 'Óleo sobre lienzo', medidas: '307 × 367 cm', coleccion: 'Museo del Prado, Madrid',
+  { sala: 1, pared: 'izq', img: 'img/cristo.jpg', titulo: 'Cristo crucificado', autor: 'Diego Velázquez', fecha: 'c. 1632', tecnica: 'Óleo sobre lienzo', medidas: '248 × 169 cm', coleccion: 'Museo del Prado, Madrid',
+    texto: 'Pintado para el convento de San Plácido de Madrid. Cristo aparece sereno, sin sangre dramática, sobre un fondo oscuro y vacío. Inspiró a Unamuno su largo poema «El Cristo de Velázquez».',
+    detalle: 'Media cara queda oculta por el pelo que cae. Según la leyenda, Velázquez no lograba pintar el rostro y lo tapó.' },
+  { sala: 1, pared: 'izq', img: 'img/lanzas.jpg', titulo: 'La rendición de Breda (Las lanzas)', autor: 'Diego Velázquez', fecha: '1634–1635', tecnica: 'Óleo sobre lienzo', medidas: '307 × 367 cm', coleccion: 'Museo del Prado, Madrid',
     texto: 'Justino de Nassau entrega las llaves de la ciudad de Breda al general Ambrosio Spínola en 1625. Se pintó para el Salón de Reinos del palacio del Buen Retiro.',
     detalle: 'Spínola no deja que el vencido se arrodille: le pone la mano en el hombro. Las lanzas verticales del ejército español dan al cuadro su nombre popular.' },
-  { pared: 'izq', img: 'img/meninas.jpg', titulo: 'Las meninas', autor: 'Diego Velázquez', fecha: '1656', tecnica: 'Óleo sobre lienzo', medidas: '318 × 276 cm', coleccion: 'Museo del Prado, Madrid',
+  { sala: 1, pared: 'izq', img: 'img/venusespejo.jpg', titulo: 'La Venus del espejo', autor: 'Diego Velázquez', fecha: '1647–1651', tecnica: 'Óleo sobre lienzo', medidas: '122,5 × 177 cm', coleccion: 'National Gallery, Londres',
+    texto: 'Es el único desnudo femenino de Velázquez que ha llegado hasta hoy, algo excepcional en la España de su tiempo. En 1914, la sufragista Mary Richardson lo acuchilló en protesta.',
+    detalle: 'El rostro del espejo está borroso y no coincide con el ángulo real: Venus no se mira a sí misma, te mira a ti.' },
+  { sala: 1, pared: 'izq', img: 'img/inocencio.jpg', titulo: 'Retrato de Inocencio X', autor: 'Diego Velázquez', fecha: '1650', tecnica: 'Óleo sobre lienzo', medidas: '141 × 119 cm', coleccion: 'Galleria Doria Pamphilj, Roma',
+    texto: 'Velázquez lo pintó en Roma durante su segundo viaje a Italia. Cuentan que el papa, al verlo, exclamó «¡Demasiado verdadero!». Siglos después, Francis Bacon pintó decenas de versiones de este retrato.',
+    detalle: 'Mira la mirada desconfiada y los rojos: Velázquez construye todo el cuadro con distintos tonos de un mismo color.' },
+  { sala: 1, pared: 'izq', img: 'img/meninas.jpg', titulo: 'Las meninas', autor: 'Diego Velázquez', fecha: '1656', tecnica: 'Óleo sobre lienzo', medidas: '318 × 276 cm', coleccion: 'Museo del Prado, Madrid',
     texto: 'La infanta Margarita aparece rodeada de sus damas mientras Velázquez se pinta a sí mismo trabajando en un lienzo enorme. La escena juega con quién mira a quién.',
     detalle: 'En el espejo del fondo se reflejan los reyes Felipe IV y Mariana: estarían justo donde estás tú.' },
-  { pared: 'izq', img: 'img/carlos4.jpg', titulo: 'La familia de Carlos IV', autor: 'Francisco de Goya', fecha: '1800', tecnica: 'Óleo sobre lienzo', medidas: '280 × 336 cm', coleccion: 'Museo del Prado, Madrid',
+  { sala: 1, pared: 'izq', img: 'img/hilanderas.jpg', titulo: 'Las hilanderas (La fábula de Aracne)', autor: 'Diego Velázquez', fecha: 'c. 1657', tecnica: 'Óleo sobre lienzo', medidas: '220 × 289 cm', coleccion: 'Museo del Prado, Madrid',
+    texto: 'Delante, unas mujeres trabajan en un taller de tapices. Al fondo se esconde el mito de Ovidio: Aracne desafió a la diosa Atenea a tejer y fue convertida en araña.',
+    detalle: 'La rueca de la izquierda gira tan rápido que sus radios no se ven: Velázquez pintó el movimiento con un simple borrón.' },
+  { sala: 1, pared: 'der', img: 'img/majadesnuda.jpg', titulo: 'La maja desnuda', autor: 'Francisco de Goya', fecha: 'c. 1795–1800', tecnica: 'Óleo sobre lienzo', medidas: '97 × 190 cm', coleccion: 'Museo del Prado, Madrid',
+    texto: 'Un desnudo de una mujer real, sin excusa mitológica: algo casi impensable en su época. Perteneció a Manuel Godoy, y la Inquisición llegó a llamar a Goya para que explicara el cuadro.',
+    detalle: 'No adopta una pose recatada: mira de frente al espectador, con los brazos detrás de la cabeza.' },
+  { sala: 1, pared: 'der', img: 'img/carlos4.jpg', titulo: 'La familia de Carlos IV', autor: 'Francisco de Goya', fecha: '1800', tecnica: 'Óleo sobre lienzo', medidas: '280 × 336 cm', coleccion: 'Museo del Prado, Madrid',
     texto: 'Retrato oficial de la familia real española. Goya no los idealiza: los pinta con un realismo que muchos han leído como una crítica velada.',
     detalle: 'Arriba a la izquierda, en la penumbra, Goya se retrató a sí mismo ante un lienzo, igual que Velázquez en Las meninas.' },
-  { pared: 'izq', img: 'img/mayo.jpg', titulo: 'El tres de mayo de 1808 en Madrid', autor: 'Francisco de Goya', fecha: '1814', tecnica: 'Óleo sobre lienzo', medidas: '268 × 347 cm', coleccion: 'Museo del Prado, Madrid',
+  { sala: 1, pared: 'der', img: 'img/majavestida.jpg', titulo: 'La maja vestida', autor: 'Francisco de Goya', fecha: 'c. 1800–1807', tecnica: 'Óleo sobre lienzo', medidas: '95 × 190 cm', coleccion: 'Museo del Prado, Madrid',
+    texto: 'La misma mujer, en la misma postura, ahora vestida. Las dos majas cuelgan juntas en el Prado y siguen sin saberse con certeza quién posó.',
+    detalle: 'Una leyenda dice que se colgaba delante de la desnuda para ocultarla, y que un mecanismo permitía descubrirla.' },
+  { sala: 1, pared: 'der', img: 'img/dosdemayo.jpg', titulo: 'El dos de mayo de 1808 en Madrid (La carga de los mamelucos)', autor: 'Francisco de Goya', fecha: '1814', tecnica: 'Óleo sobre lienzo', medidas: '268 × 347 cm', coleccion: 'Museo del Prado, Madrid',
+    texto: 'Los madrileños se levantan contra las tropas de Napoleón en la Puerta del Sol y atacan a los mamelucos, sus jinetes egipcios. Es la pareja del cuadro que tienes al lado: el día después.',
+    detalle: 'No hay héroes ni centro: es una maraña de cuerpos, caballos y cuchillos, como una pelea vista desde dentro.' },
+  { sala: 1, pared: 'der', img: 'img/mayo.jpg', titulo: 'El tres de mayo de 1808 en Madrid', autor: 'Francisco de Goya', fecha: '1814', tecnica: 'Óleo sobre lienzo', medidas: '268 × 347 cm', coleccion: 'Museo del Prado, Madrid',
     texto: 'Muestra los fusilamientos de madrileños por las tropas francesas tras el levantamiento del 2 de mayo. Los soldados no tienen rostro; las víctimas, sí.',
     detalle: 'Un farol en el suelo ilumina al hombre de camisa blanca, con los brazos abiertos en cruz.' },
-  { pared: 'izq', img: 'img/saturno.jpg', titulo: 'Saturno devorando a su hijo', autor: 'Francisco de Goya', fecha: '1819–1823', tecnica: 'Pintura mural trasladada a lienzo', medidas: '143,5 × 81,4 cm', coleccion: 'Museo del Prado, Madrid',
+  { sala: 1, pared: 'der', marco: 'negro', img: 'img/saturno.jpg', titulo: 'Saturno devorando a su hijo', autor: 'Francisco de Goya', fecha: '1819–1823', tecnica: 'Pintura mural trasladada a lienzo', medidas: '143,5 × 81,4 cm', coleccion: 'Museo del Prado, Madrid',
     texto: 'Forma parte de las Pinturas negras, que Goya pintó directamente en las paredes de su casa, la Quinta del Sordo, sin intención de mostrarlas. Se pasaron a lienzo en 1874.',
     detalle: 'Según el mito, Saturno devoraba a sus hijos por miedo a que uno lo destronara. Sus ojos desorbitados muestran más locura que hambre.' },
-  { pared: 'fondo', img: 'img/delicias.jpg', titulo: 'El jardín de las delicias', autor: 'El Bosco', fecha: 'c. 1490–1500', tecnica: 'Óleo sobre tabla (tríptico)', medidas: '205,5 × 384,9 cm', coleccion: 'Museo del Prado, Madrid',
-    texto: 'Tres tablas que se leen de izquierda a derecha: el Paraíso, un jardín de placeres sin freno y el Infierno. Cerrado, el tríptico muestra la creación del mundo en tonos grises.',
-    detalle: 'En el Infierno hay una partitura escrita sobre unas nalgas. Alguien la transcribió y hoy se puede escuchar.' },
-  { pared: 'der', img: 'img/venus.jpg', titulo: 'El nacimiento de Venus', autor: 'Sandro Botticelli', fecha: 'c. 1485', tecnica: 'Temple sobre lienzo', medidas: '172,5 × 278,9 cm', coleccion: 'Galería Uffizi, Florencia',
+  { sala: 1, pared: 'der', marco: 'negro', img: 'img/garrotazos.jpg', titulo: 'Duelo a garrotazos', autor: 'Francisco de Goya', fecha: '1820–1823', tecnica: 'Pintura mural trasladada a lienzo', medidas: '123 × 266 cm', coleccion: 'Museo del Prado, Madrid',
+    texto: 'Otra de las Pinturas negras. Dos hombres se golpean con garrotes en mitad de un paisaje vacío. Se ha leído como una imagen de España enfrentada consigo misma.',
+    detalle: 'Ninguno puede huir: están hundidos hasta las rodillas, así que solo les queda pelear.' },
+  { sala: 2, pared: 'izq', img: 'img/venus.jpg', titulo: 'El nacimiento de Venus', autor: 'Sandro Botticelli', fecha: 'c. 1485', tecnica: 'Temple sobre lienzo', medidas: '172,5 × 278,9 cm', coleccion: 'Galería Uffizi, Florencia',
     texto: 'La diosa llega a la orilla sobre una concha, empujada por el viento Céfiro. Fue uno de los primeros grandes desnudos de tema mitológico desde la Antigüedad.',
     detalle: 'A la derecha, una de las Horas la espera con un manto bordado de flores para cubrirla.' },
-  { pared: 'der', img: 'img/gioconda.jpg', titulo: 'La Gioconda', autor: 'Leonardo da Vinci', fecha: 'c. 1503–1519', tecnica: 'Óleo sobre tabla de álamo', medidas: '77 × 53 cm', coleccion: 'Museo del Louvre, París',
+  { sala: 2, pared: 'izq', img: 'img/gioconda.jpg', titulo: 'La Gioconda', autor: 'Leonardo da Vinci', fecha: 'c. 1503–1519', tecnica: 'Óleo sobre tabla de álamo', medidas: '77 × 53 cm', coleccion: 'Museo del Louvre, París',
     texto: 'Probablemente retrata a Lisa Gherardini, esposa de un comerciante florentino. Leonardo nunca la entregó: la siguió retocando durante años y se la llevó consigo a Francia. Su fama mundial despegó cuando la robaron del Louvre en 1911.',
     detalle: 'Las comisuras de la boca y los ojos no tienen líneas, solo sombras difuminadas (sfumato). Por eso la sonrisa parece cambiar según dónde mires.' },
-  { pared: 'der', img: 'img/delft.jpg', titulo: 'Vista de Delft', autor: 'Johannes Vermeer', fecha: 'c. 1660–1661', tecnica: 'Óleo sobre lienzo', medidas: '96,5 × 115,7 cm', coleccion: 'Mauritshuis, La Haya',
+  { sala: 2, pared: 'izq', marco: 'negro', img: 'img/delft.jpg', titulo: 'Vista de Delft', autor: 'Johannes Vermeer', fecha: 'c. 1660–1661', tecnica: 'Óleo sobre lienzo', medidas: '96,5 × 115,7 cm', coleccion: 'Mauritshuis, La Haya',
     texto: 'La ciudad natal de Vermeer vista desde el otro lado del río, bajo un cielo de nubes que ocupa más de la mitad del lienzo. Marcel Proust la llamó «el cuadro más bello del mundo».',
     detalle: 'En la novela de Proust, el escritor Bergotte muere contemplando un «pequeño lienzo de pared amarilla» de este cuadro.' },
-  { pared: 'der', img: 'img/perla.jpg', titulo: 'La joven de la perla', autor: 'Johannes Vermeer', fecha: 'c. 1665', tecnica: 'Óleo sobre lienzo', medidas: '44,5 × 39 cm', coleccion: 'Mauritshuis, La Haya',
+  { sala: 2, pared: 'izq', marco: 'negro', img: 'img/perla.jpg', titulo: 'La joven de la perla', autor: 'Johannes Vermeer', fecha: 'c. 1665', tecnica: 'Óleo sobre lienzo', medidas: '44,5 × 39 cm', coleccion: 'Mauritshuis, La Haya',
     texto: 'No es un retrato de alguien concreto, sino un «tronie»: un estudio de un rostro con un turbante exótico. Nadie sabe quién posó.',
     detalle: 'La perla no tiene contorno: son apenas dos toques de pintura blanca que la luz completa.' },
-  { pared: 'der', img: 'img/arte.jpg', titulo: 'El arte de la pintura', autor: 'Johannes Vermeer', fecha: 'c. 1666–1668', tecnica: 'Óleo sobre lienzo', medidas: '120 × 100 cm', coleccion: 'Kunsthistorisches Museum, Viena',
+  { sala: 2, pared: 'izq', marco: 'negro', img: 'img/arte.jpg', titulo: 'El arte de la pintura', autor: 'Johannes Vermeer', fecha: 'c. 1666–1668', tecnica: 'Óleo sobre lienzo', medidas: '120 × 100 cm', coleccion: 'Kunsthistorisches Museum, Viena',
     texto: 'Un pintor, de espaldas, retrata a una modelo vestida de Clío, la musa de la historia. Vermeer nunca quiso venderlo; siglos después, Hitler lo compró en 1940 y tras la guerra acabó en Viena.',
     detalle: 'El gran mapa del fondo tiene un pliegue que separa el norte y el sur de los Países Bajos, divididos en tiempos de Vermeer.' },
-  { pared: 'der', img: 'img/ola.jpg', titulo: 'La gran ola de Kanagawa', autor: 'Katsushika Hokusai', fecha: 'c. 1831', tecnica: 'Xilografía en color (ukiyo-e)', medidas: '25,7 × 37,9 cm', coleccion: 'Varias colecciones; esta impresión, Met de Nueva York',
+  { sala: 2, pared: 'fondo', img: 'img/delicias.jpg', titulo: 'El jardín de las delicias', autor: 'El Bosco', fecha: 'c. 1490–1500', tecnica: 'Óleo sobre tabla (tríptico)', medidas: '205,5 × 384,9 cm', coleccion: 'Museo del Prado, Madrid',
+    texto: 'Tres tablas que se leen de izquierda a derecha: el Paraíso, un jardín de placeres sin freno y el Infierno. Cerrado, el tríptico muestra la creación del mundo en tonos grises.',
+    detalle: 'En el Infierno hay una partitura escrita sobre unas nalgas. Alguien la transcribió y hoy se puede escuchar.' },
+  { sala: 2, pared: 'der', marco: 'madera', img: 'img/ola.jpg', titulo: 'La gran ola de Kanagawa', autor: 'Katsushika Hokusai', fecha: 'c. 1831', tecnica: 'Xilografía en color (ukiyo-e)', medidas: '25,7 × 37,9 cm', coleccion: 'Varias colecciones; esta impresión, Met de Nueva York',
     texto: 'Forma parte de la serie Treinta y seis vistas del monte Fuji. Al ser una estampa, se imprimieron miles de copias, y hoy hay ejemplares en museos de todo el mundo.',
     detalle: 'El Fuji aparece pequeño al fondo, atrapado en el hueco de la ola, como si fuera otra cresta de espuma.' },
-  { pared: 'der', img: 'img/impresion.jpg', titulo: 'Impresión, sol naciente', autor: 'Claude Monet', fecha: '1872', tecnica: 'Óleo sobre lienzo', medidas: '48 × 63 cm', coleccion: 'Musée Marmottan Monet, París',
+  { sala: 2, pared: 'der', img: 'img/impresion.jpg', titulo: 'Impresión, sol naciente', autor: 'Claude Monet', fecha: '1872', tecnica: 'Óleo sobre lienzo', medidas: '48 × 63 cm', coleccion: 'Musée Marmottan Monet, París',
     texto: 'Una vista del puerto de Le Havre entre la niebla. Un crítico usó su título en 1874 para burlarse del grupo, y el nombre «impresionismo» se quedó para siempre.',
     detalle: 'El sol naranja tiene casi el mismo brillo que el cielo gris: si pasas la imagen a blanco y negro, casi desaparece.' },
-  { pared: 'der', img: 'img/noche.jpg', titulo: 'La noche estrellada', autor: 'Vincent van Gogh', fecha: '1889', tecnica: 'Óleo sobre lienzo', medidas: '73,7 × 92,1 cm', coleccion: 'MoMA, Nueva York',
+  { sala: 2, pared: 'der', img: 'img/noche.jpg', titulo: 'La noche estrellada', autor: 'Vincent van Gogh', fecha: '1889', tecnica: 'Óleo sobre lienzo', medidas: '73,7 × 92,1 cm', coleccion: 'MoMA, Nueva York',
     texto: 'Van Gogh la pintó durante su estancia en el asilo de Saint-Rémy-de-Provence. Combina la vista desde su ventana antes del amanecer con un pueblo que en realidad no estaba ahí.',
     detalle: 'Fíjate en el ciprés de la izquierda: une la tierra con el cielo como una llama oscura.' },
-  { pared: 'der', img: 'img/grito.jpg', titulo: 'El grito', autor: 'Edvard Munch', fecha: '1893', tecnica: 'Óleo, temple y pastel sobre cartón', medidas: '91 × 73 cm', coleccion: 'Museo Nacional, Oslo',
+  { sala: 2, pared: 'der', marco: 'negro', img: 'img/grito.jpg', titulo: 'El grito', autor: 'Edvard Munch', fecha: '1893', tecnica: 'Óleo, temple y pastel sobre cartón', medidas: '91 × 73 cm', coleccion: 'Museo Nacional, Oslo',
     texto: 'Munch contó que paseaba al atardecer cuando el cielo se volvió rojo sangre y sintió «un grito infinito que atravesaba la naturaleza». La figura no grita: se tapa los oídos. Hizo varias versiones de la escena.',
     detalle: 'En la esquina superior izquierda hay una frase a lápiz casi invisible: «Solo pudo haberlo pintado un loco». En 2021 el museo confirmó que la escribió el propio Munch.' },
-  { pared: 'der', img: 'img/beso.jpg', titulo: 'El beso', autor: 'Gustav Klimt', fecha: '1907–1908', tecnica: 'Óleo y pan de oro sobre lienzo', medidas: '180 × 180 cm', coleccion: 'Belvedere, Viena',
+  { sala: 2, pared: 'der', img: 'img/beso.jpg', titulo: 'El beso', autor: 'Gustav Klimt', fecha: '1907–1908', tecnica: 'Óleo y pan de oro sobre lienzo', medidas: '180 × 180 cm', coleccion: 'Belvedere, Viena',
     texto: 'Es la obra cumbre del «periodo dorado» de Klimt. La pareja se funde en un único manto decorado, al borde de un prado de flores.',
     detalle: 'Los motivos del hombre son rectángulos; los de la mujer, círculos y flores.' },
 ];
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = matchMedia('(max-width: 900px), (pointer: coarse)').matches; // móviles: imágenes de 1024 px
 const EYE = 1.6;
-const GAP = 1.6, MARGIN = 3.5;   // metros entre marcos y hasta las esquinas
-const LIP = .03, LINER = .025;   // filete interior y tira de lino del marco
+const GAP = 1.6, MARGIN = 3.5;      // metros entre marcos y hasta las esquinas
+const LIP = .03;                    // filete interior del marco
+const DOOR = { w: 3, h: 3.6 };      // puerta del tabique entre salas
+const SALAS = { 1: 'Sala 1: Velázquez y Goya', 2: 'Sala 2: De Botticelli a Klimt' };
 
 // Medidas reales y colgado: centro a 1,6 m o más alto si el cuadro no cabe sobre su cartela
 const items = OBRAS.map((o, i) => {
   const [h, w] = o.medidas.match(/[\d,]+/g).map(v => parseFloat(v.replace(',', '.')) / 100);
-  const B = THREE.MathUtils.clamp(.06 + .035 * Math.max(w, h), .08, .2); // moldura más ancha en cuadros grandes
-  const e = LINER + LIP + B + .03;
-  return { o, i, w, h, B, ow: w + 2 * e, oh: h + 2 * e, cy: Math.max(1.6, 1.3 + h / 2 + e) };
+  const marco = o.marco || 'oro';
+  const liner = marco === 'madera' ? .08 : .025; // paspartú ancho para la estampa
+  const B = marco === 'madera' ? .05 : THREE.MathUtils.clamp(.06 + .035 * Math.max(w, h), .08, .2);
+  const e = liner + LIP + B + .03;
+  return { o, i, w, h, B, liner, marco, ow: w + 2 * e, oh: h + 2 * e, cy: Math.max(1.6, 1.3 + h / 2 + e) };
 });
 const run = list => list.reduce((s, it) => s + it.ow, 0) + GAP * Math.max(list.length - 1, 0);
-const onWall = p => items.filter(it => it.o.pared === p);
-const L = onWall('izq'), R = onWall('der'), F = onWall('fondo');
-const ROOM = { w: 11, h: 5.8, l: Math.max(run(L), run(R)) + 2 * MARGIN };
-console.assert(run(F) < ROOM.w - 2, 'La pared del fondo no tiene sitio para sus obras');
-console.assert(items.every(it => it.cy + it.oh / 2 < ROOM.h - .3), 'Algún cuadro no cabe bajo el techo');
-const WX = ROOM.w / 2 - .02, WZ = ROOM.l / 2 - .02;
-function lay(list, at) { // reparte las obras centradas a lo largo de una pared
-  let s = -run(list) / 2;
-  for (const it of list) { s += it.ow / 2; Object.assign(it, at(s)); s += it.ow / 2 + GAP; }
+const wallOf = (sala, pared) => items.filter(it => it.o.sala === sala && it.o.pared === pared);
+// Sala 1 va de z = L1 (entrada) a z = 0 (tabique con la puerta); la sala 2, de z = 0 a z = -L2 (fondo)
+const L1 = Math.max(run(wallOf(1, 'izq')), run(wallOf(1, 'der'))) + 2 * MARGIN;
+const L2 = Math.max(run(wallOf(2, 'izq')), run(wallOf(2, 'der'))) + 2 * MARGIN;
+const ROOM = { w: 11, h: 5.8, l: L1 + L2 };
+const ZC = (L1 - L2) / 2;
+const WX = ROOM.w / 2 - .02;
+// Reparte las obras a lo largo de una pared; en la pared más corta se separan para cubrir todo el largo
+function lay(list, span, at) {
+  const sum = list.reduce((s, it) => s + it.ow, 0);
+  const gap = list.length > 1 ? Math.max(GAP, (span - 2 * MARGIN - sum) / (list.length - 1)) : 0;
+  let s = -(sum + gap * (list.length - 1)) / 2;
+  for (const it of list) { s += it.ow / 2; Object.assign(it, at(s)); s += it.ow / 2 + gap; }
 }
-lay(L, s => ({ x: -WX, z: -s, ry: Math.PI / 2 }));  // de la entrada hacia el fondo
-lay(F, s => ({ x: s, z: -WZ, ry: 0 }));
-lay(R, s => ({ x: WX, z: s, ry: -Math.PI / 2 }));    // del fondo de vuelta a la entrada
+lay(wallOf(1, 'izq'), L1, s => ({ x: -WX, z: L1 / 2 - s, ry: Math.PI / 2 }));   // de la entrada hacia la puerta
+lay(wallOf(1, 'der'), L1, s => ({ x: WX, z: L1 / 2 - s, ry: -Math.PI / 2 }));
+lay(wallOf(2, 'izq'), L2, s => ({ x: -WX, z: -L2 / 2 - s, ry: Math.PI / 2 }));  // de la puerta hacia el fondo
+lay(wallOf(2, 'fondo'), ROOM.w, s => ({ x: s, z: -L2 + .02, ry: 0 }));
+lay(wallOf(2, 'der'), L2, s => ({ x: WX, z: -L2 / 2 + s, ry: -Math.PI / 2 }));  // del fondo de vuelta a la puerta
+console.assert(items.every(it => it.x !== undefined), 'Alguna obra no tiene sala o pared válida');
+console.assert(run(wallOf(2, 'fondo')) < ROOM.w - 2, 'La pared del fondo no tiene sitio para sus obras');
+console.assert(items.every(it => it.cy + it.oh / 2 < ROOM.h - .3), 'Algún cuadro no cabe bajo el techo');
+console.assert(items.every(it => it.o.pared === 'fondo' || Math.abs(it.z) > it.ow / 2 + .5), 'Algún cuadro choca con el tabique');
 
 // Escena
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -212,30 +321,44 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.domElement.setAttribute('aria-label', 'Galería del museo en 3D');
-document.body.prepend(renderer.domElement);
+const el = renderer.domElement;
+el.tabIndex = 0;
+el.setAttribute('role', 'application');
+el.setAttribute('aria-label', 'Galería del museo en 3D. Flechas o W A S D para moverte, Enter para abrir el cuadro que tienes delante.');
+document.body.prepend(el);
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#12161F');
-scene.fog = new THREE.Fog('#12161F', 22, 70);
+scene.fog = new THREE.Fog('#12161F', 24, 60);
 // Reflejos del entorno: sin ellos el oro de los marcos se ve plano
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 150);
 camera.rotation.order = 'YXZ';
-scene.add(new THREE.HemisphereLight('#e9e4da', '#1a1510', .2));
 
-function canvasTex(size, draw, repeat) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  draw(c.getContext('2d'), size);
+// Luz: un baño uniforme por pared (sustituye a un foco por cuadro: sin halos y ligero en móviles)
+scene.add(new THREE.HemisphereLight('#e9e4da', '#1a1510', .25));
+function washLight(from, to) {
+  const l = new THREE.DirectionalLight('#fff0dc', 1.5);
+  l.position.copy(from); l.target.position.copy(to);
+  scene.add(l, l.target);
+}
+washLight(new THREE.Vector3(4, 9, 0), new THREE.Vector3(-WX, 1.5, 0));   // pared izquierda
+washLight(new THREE.Vector3(-4, 9, 0), new THREE.Vector3(WX, 1.5, 0));   // pared derecha
+washLight(new THREE.Vector3(0, 9, 8), new THREE.Vector3(0, 1.5, -8));    // paredes que miran a la entrada
+
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  if (draw) draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
   return t;
 }
+const mat = o => new THREE.MeshStandardMaterial(o);
 
 // Suelo de roble encerado
-const wood = canvasTex(1024, (g, S) => {
+const wood = canvasTex(1024, 1024, (g, S) => {
   const n = 10, ph = S / n;
   for (let i = 0; i < n; i++) {
     g.fillStyle = `hsl(27, ${40 + Math.random() * 10}%, ${24 + Math.random() * 8}%)`;
@@ -245,56 +368,100 @@ const wood = canvasTex(1024, (g, S) => {
       const y = i * ph + Math.random() * ph;
       g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(S / 3, y + 5, 2 * S / 3, y - 5, S, y); g.stroke();
     }
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, i * ph, S, 2);                 // junta entre tablones
-    g.fillRect(((i * 397) % S), i * ph, 2, ph);                                    // testas desplazadas
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, i * ph, S, 2);   // junta entre tablones
+    g.fillRect((i * 397) % S, i * ph, 2, ph);                        // testas desplazadas
   }
 }, [ROOM.w / 3, ROOM.l / 3]);
 wood.rotation = Math.PI / 2; // tablones a lo largo de la galería
-const mat = (o) => new THREE.MeshStandardMaterial(o);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.l), mat({ map: wood, roughness: .42, envMapIntensity: .35 }));
-floor.rotation.x = -Math.PI / 2; scene.add(floor);
+// color más oscuro: la luz de las tres paredes también cae en el suelo
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.l), mat({ map: wood, color: '#8a8580', roughness: .42, envMapIntensity: .35 }));
+floor.rotation.x = -Math.PI / 2; floor.position.z = ZC; scene.add(floor);
 
 const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.l), mat({ color: '#cfc9bd', envMapIntensity: .15 }));
-ceiling.rotation.x = Math.PI / 2; ceiling.position.y = ROOM.h; scene.add(ceiling);
-const sky = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w * .32, ROOM.l - 8), new THREE.MeshBasicMaterial({ color: '#a29d92' }));
-sky.rotation.x = Math.PI / 2; sky.position.y = ROOM.h - .01; scene.add(sky); // claraboya
+ceiling.rotation.x = Math.PI / 2; ceiling.position.set(0, ROOM.h, ZC); scene.add(ceiling);
+const skyMat = new THREE.MeshBasicMaterial({ color: '#8f8a80' });
+for (const [len, z] of [[L1 - 8, L1 / 2], [L2 - 8, -L2 / 2]]) { // una claraboya por sala
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w * .3, len), skyMat);
+  sky.rotation.x = Math.PI / 2; sky.position.set(0, ROOM.h - .01, z); scene.add(sky);
+}
 
+const blockers = []; // paredes: tapan los clics a lo que hay detrás
 const wallMat = mat({ color: '#262F40', roughness: .95, envMapIntensity: .12 });
 const trimMat = mat({ color: '#1A2130', roughness: .6, envMapIntensity: .2 });
 function wall(len, x, z, ry) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(len, ROOM.h), wallMat);
-  m.position.set(x, ROOM.h / 2, z); m.rotation.y = ry; scene.add(m);
+  m.position.set(x, ROOM.h / 2, z); m.rotation.y = ry; scene.add(m); blockers.push(m);
   for (const [y, hh, d] of [[.1, .2, .03], [ROOM.h - .09, .18, .08]]) { // zócalo y cornisa
     const b = new THREE.Mesh(new THREE.BoxGeometry(len, hh, d), trimMat);
     b.position.set(x, y, z); b.rotation.y = ry; b.translateZ(d / 2); scene.add(b);
   }
 }
-wall(ROOM.l, -ROOM.w / 2, 0, Math.PI / 2);
-wall(ROOM.l, ROOM.w / 2, 0, -Math.PI / 2);
-wall(ROOM.w, 0, -ROOM.l / 2, 0);
-wall(ROOM.w, 0, ROOM.l / 2, Math.PI);
+wall(ROOM.l, -ROOM.w / 2, ZC, Math.PI / 2);
+wall(ROOM.l, ROOM.w / 2, ZC, -Math.PI / 2);
+wall(ROOM.w, 0, -L2, 0);
+wall(ROOM.w, 0, L1, Math.PI);
+// Tabique entre salas con su puerta y su marco
+const side = (ROOM.w - DOOR.w) / 2;
+for (const [w, h, x, y] of [[side, ROOM.h, -(DOOR.w + side) / 2, ROOM.h / 2], [side, ROOM.h, (DOOR.w + side) / 2, ROOM.h / 2],
+                            [DOOR.w, ROOM.h - DOOR.h, 0, (ROOM.h + DOOR.h) / 2]]) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .3), wallMat);
+  b.position.set(x, y, 0); scene.add(b); blockers.push(b);
+}
+for (const [w, h, x, y] of [[.12, DOOR.h, -DOOR.w / 2, DOOR.h / 2], [.12, DOOR.h, DOOR.w / 2, DOOR.h / 2], [DOOR.w + .24, .12, 0, DOOR.h]]) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .36), trimMat);
+  b.position.set(x, y, 0); scene.add(b);
+}
+// Rótulo sobre la puerta, en cada cara, con la sala a la que lleva
+const signs = [];
+function drawSign(g, sala) {
+  const [num, tema] = SALAS[sala].split(': ');
+  g.clearRect(0, 0, 1024, 256); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#C9A24E'; g.font = '600 44px "Instrument Sans", sans-serif'; g.fillText(num, 512, 60);
+  g.fillStyle = '#E9E4DA'; g.font = 'italic 76px "Libre Caslon Text", serif'; g.fillText(tema, 512, 160);
+}
+for (const [sala, z, ry] of [[2, .16, 0], [1, -.16, Math.PI]]) {
+  const t = canvasTex(1024, 256, g => drawSign(g, sala));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, .7), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+  m.position.set(0, DOOR.h + .7, z); m.rotation.y = ry; scene.add(m);
+  signs.push({ t, sala });
+}
 
-// Bancos de madera oscura
+// Bancos de madera oscura, uno por sala
 const benchMat = mat({ color: '#2b2119', roughness: .45, envMapIntensity: .4 });
-for (const z of [-ROOM.l / 4, ROOM.l / 4]) {
+for (const z of [L1 / 2, -L2 / 2]) {
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1, .08, 3), benchMat); seat.position.set(0, .46, z); scene.add(seat);
   for (const dz of [-1.3, 1.3]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(.9, .42, .08), benchMat); leg.position.set(0, .21, z + dz); scene.add(leg);
   }
 }
 
-// Marco dorado: tres anillos biselados (moldura, filete y lino) con relieve de oro envejecido
-const goldBump = canvasTex(256, (g, S) => {
+// Marcos: relieve y pátina dibujados en canvas
+const bump = canvasTex(256, 256, (g, S) => {
   g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
   for (let k = 0; k < 900; k++) {
     g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .25})`;
     g.beginPath(); g.arc(Math.random() * S, Math.random() * S, Math.random() * 3 + .5, 0, 7); g.fill();
   }
 }, [14, 14]);
-goldBump.colorSpace = THREE.NoColorSpace;
-const gold = mat({ color: '#B48D3E', metalness: 1, roughness: .36, bumpMap: goldBump, bumpScale: 1.5 });
-const goldDark = mat({ color: '#8C6B2F', metalness: 1, roughness: .42, bumpMap: goldBump, bumpScale: 1 });
-const linen = mat({ color: '#D9CFB6', roughness: .95, envMapIntensity: .3 });
+bump.colorSpace = THREE.NoColorSpace;
+const patina = canvasTex(256, 256, (g, S) => { // manchas oscuras del oro envejecido
+  g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
+  for (let k = 0; k < 60; k++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 10 + Math.random() * 40;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(70,45,15,.35)'); gr.addColorStop(1, 'rgba(70,45,15,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+}, [3, 3]);
+const gold = mat({ color: '#B48D3E', map: patina, metalness: 1, roughness: .36, bumpMap: bump, bumpScale: 1.5 });
+const goldDark = mat({ color: '#8C6B2F', map: patina, metalness: 1, roughness: .42, bumpMap: bump, bumpScale: 1 });
+const FRAMES = { // moldura, filete e interior
+  oro: [gold, goldDark, mat({ color: '#D9CFB6', roughness: .95, envMapIntensity: .3 })],
+  negro: [mat({ color: '#16130F', roughness: .3, envMapIntensity: .8 }), gold, goldDark],
+  madera: [mat({ color: '#5B3B22', roughness: .5, envMapIntensity: .5, bumpMap: bump, bumpScale: .6 }),
+           mat({ color: '#3E2716', roughness: .55, envMapIntensity: .4 }),
+           mat({ color: '#EEE9DC', roughness: .95, envMapIntensity: .3 })],
+};
 function ring(w, h, border, depth, bevel) {
   const W = w / 2 + border, H = h / 2 + border;
   const s = new THREE.Shape([new THREE.Vector2(-W, -H), new THREE.Vector2(W, -H), new THREE.Vector2(W, H), new THREE.Vector2(-W, H)]);
@@ -302,13 +469,17 @@ function ring(w, h, border, depth, bevel) {
   s.holes.push(new THREE.Path([new THREE.Vector2(-hw, -hh), new THREE.Vector2(-hw, hh), new THREE.Vector2(hw, hh), new THREE.Vector2(hw, -hh)]));
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 1 });
 }
-// Sombra suave del marco sobre la pared
-const shadowTex = canvasTex(128, (g) => {
+// Sombra del marco y baño de luz cálido sobre la pared
+const shadowMat = new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, g => {
   g.shadowColor = '#000'; g.shadowBlur = 22; g.fillStyle = '#000'; g.fillRect(26, 26, 76, 76);
-});
-const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: .6, depthWrite: false });
+}), transparent: true, opacity: .6, depthWrite: false });
+const washMat = new THREE.MeshBasicMaterial({ map: canvasTex(256, 256, (g, S) => {
+  const gr = g.createRadialGradient(S / 2, S * .42, 0, S / 2, S * .42, S / 2);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+}), color: '#ffd9a6', transparent: true, opacity: .09, blending: THREE.AdditiveBlending, depthWrite: false });
 
-// Cartela bajo cada cuadro
+// Cartela bajo cada cuadro: solo autor, título y fecha, en letra grande para leerla al acercarse
 function wrap(g, text, x, y, maxW, lh) {
   let line = '';
   for (const word of text.split(' ')) {
@@ -319,93 +490,135 @@ function wrap(g, text, x, y, maxW, lh) {
   return y + lh;
 }
 function drawPlacard(g, o) {
-  const W = 1024, H = 560, X = 64, M = W - 128;
-  g.fillStyle = '#F2EFE6'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#F2EFE6'; g.fillRect(0, 0, 1024, 512);
   g.textBaseline = 'top'; g.fillStyle = '#1C1F1D';
-  g.font = '700 50px "Libre Caslon Text", serif';
-  let y = wrap(g, o.autor, X, 52, M, 62);
-  g.font = 'italic 44px "Libre Caslon Text", serif';
-  y = wrap(g, `${o.titulo}, ${o.fecha}`, X, y + 8, M, 56);
-  g.font = '32px "Instrument Sans", sans-serif'; g.fillStyle = '#3A403C';
-  y = wrap(g, o.tecnica, X, y + 16, M, 42);
-  y = wrap(g, o.medidas, X, y, M, 42);
-  g.font = '28px "Instrument Sans", sans-serif'; g.fillStyle = '#6B716D';
-  wrap(g, `Original: ${o.coleccion}`, X, y + 10, M, 38);
+  g.font = '700 68px "Libre Caslon Text", serif';
+  let y = wrap(g, o.autor, 64, 52, 896, 80);
+  g.font = 'italic 56px "Libre Caslon Text", serif';
+  y = wrap(g, o.titulo, 64, y + 10, 896, 68);
+  g.font = '46px "Instrument Sans", sans-serif'; g.fillStyle = '#4A504C';
+  wrap(g, o.fecha, 64, y + 14, 896, 56);
 }
-const PW = .5, PH = PW * 560 / 1024;
+const PW = .6, PH = .3;
 const placardBack = mat({ color: '#F2EFE6', roughness: .8, envMapIntensity: .3 });
-
-const loader = new THREE.TextureLoader();
-const clickable = [];
-const placards = [];
 const fixtureMat = mat({ color: '#15171b', metalness: .6, roughness: .4 });
+const placards = [];
+const clickable = [];
+const loadingMat = new THREE.MeshBasicMaterial({ color: '#2B2F38' });
+
 for (const it of items) {
-  const { o, i, w, h, B, x, z, ry, cy } = it;
+  const { o, i, w, h, B, liner, x, z, ry, cy } = it;
   const nx = Math.sin(ry), nz = Math.cos(ry);
   const group = new THREE.Group();
   group.position.set(x, cy, z); group.rotation.y = ry;
   scene.add(group);
-
-  const add = (geo, m, zz) => { const mesh = new THREE.Mesh(geo, m); mesh.position.z = zz; group.add(mesh); return mesh; };
-  add(ring(w + 2 * (LINER + LIP) + .02, h + 2 * (LINER + LIP) + .02, B, .035, .03), gold, .03);
-  add(ring(w + 2 * LINER, h + 2 * LINER, LIP, .04, .012), goldDark, .02);
-  add(ring(w, h, LINER, .03, .004), linen, .02);
-  const sh = add(new THREE.PlaneGeometry(it.ow * 1.5, it.oh * 1.5), shadowMat, .003);
-  sh.position.y = -.06;
-
-  const canvasMesh = add(new THREE.PlaneGeometry(w, h), mat({ color: '#3a3a3a', roughness: .8 }), .05);
-  loader.load(o.img, tex => {
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
-    canvasMesh.material = mat({ map: tex, roughness: .75, envMapIntensity: .15 });
-  }, undefined, () => console.warn('No se pudo cargar', o.img));
+  const add = (geo, m, zz, pick = true) => {
+    const mesh = new THREE.Mesh(geo, m); mesh.position.z = zz; group.add(mesh);
+    if (pick) { mesh.userData.index = i; clickable.push(mesh); }
+    return mesh;
+  };
+  const [outer, lip, inner] = FRAMES[it.marco];
+  add(ring(w + 2 * (liner + LIP) + .02, h + 2 * (liner + LIP) + .02, B, .035, .03), outer, .03);
+  add(ring(w + 2 * liner, h + 2 * liner, LIP, .04, .012), lip, .02);
+  add(ring(w, h, liner, .03, .004), inner, .02);
+  add(new THREE.PlaneGeometry(it.ow * 1.5, it.oh * 1.5), shadowMat, .003, false).position.y = -.06;
+  add(new THREE.PlaneGeometry(it.ow + 1.4, it.oh + 1.8), washMat, .001, false).position.y = .25;
+  it.canvas = add(new THREE.PlaneGeometry(w, h), loadingMat, .05);
 
   const plate = new THREE.Group();
-  plate.position.set(0, -it.oh / 2 - .2, 0); group.add(plate);
+  plate.position.set(0, -it.oh / 2 - .24, 0); group.add(plate);
   const pb = new THREE.Mesh(new THREE.BoxGeometry(PW + .02, PH + .02, .012), placardBack); pb.position.z = .006; plate.add(pb);
-  const ptex = canvasTex(1024, () => {}); ptex.image.height = 560;
-  drawPlacard(ptex.image.getContext('2d'), o);
+  const ptex = canvasTex(1024, 512, g => drawPlacard(g, o));
   const plabel = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat({ map: ptex, roughness: .85, envMapIntensity: .3 }));
-  plabel.position.z = .013; plate.add(plabel);
+  plabel.position.z = .013; plabel.userData.index = i; plate.add(plabel); clickable.push(plabel);
   placards.push({ tex: ptex, o });
 
-  // Foco colgado del raíl del techo, apuntando al centro del cuadro
-  const sp = new THREE.Vector3(x + nx * 2, ROOM.h - .25, z + nz * 2);
-  const dist = sp.distanceTo(group.position);
-  const spot = new THREE.SpotLight('#fff0d8', 8 * dist * dist, 0, Math.min(.9, Math.atan((Math.max(it.ow, it.oh) / 2 + .35) / dist)), .45, 2);
-  spot.position.copy(sp); spot.target = group; scene.add(spot);
+  // Foco del raíl apuntando al cuadro (decorativo: la luz la ponen los baños de pared)
   const fix = new THREE.Mesh(new THREE.CylinderGeometry(.05, .065, .2, 16).rotateX(Math.PI / 2), fixtureMat);
-  fix.position.copy(sp); fix.lookAt(group.position); scene.add(fix);
-
-  canvasMesh.userData.index = plabel.userData.index = i;
-  clickable.push(canvasMesh, plabel);
+  fix.position.set(x + nx * 2, ROOM.h - .25, z + nz * 2); fix.lookAt(group.position); scene.add(fix);
   it.group = group;
 }
-// Raíles de los focos
-for (const s of [-1, 1]) {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, ROOM.l - 2), fixtureMat);
-  rail.position.set(s * (WX - 2), ROOM.h - .14, 0); scene.add(rail);
+// Raíles de los focos, uno por pared y sala
+for (const s of [-1, 1]) for (const [len, z] of [[L1 - 2, L1 / 2], [L2 - 2, -L2 / 2]]) {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, len), fixtureMat);
+  rail.position.set(s * (WX - 2), ROOM.h - .14, z); scene.add(rail);
 }
 const backRail = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w - 4, .04, .04), fixtureMat);
-backRail.position.set(0, ROOM.h - .14, -WZ + 2); scene.add(backRail);
-// Redibuja las cartelas cuando llegan las fuentes web (el primer dibujo usa las del sistema)
-Promise.all(['700 50px "Libre Caslon Text"', 'italic 44px "Libre Caslon Text"', '32px "Instrument Sans"'].map(f => document.fonts.load(f)))
-  .then(() => placards.forEach(({ tex, o }) => { drawPlacard(tex.image.getContext('2d'), o); tex.needsUpdate = true; }))
+backRail.position.set(0, ROOM.h - .14, -L2 + 2); scene.add(backRail);
+// Redibuja cartelas y rótulos cuando llegan las fuentes web (el primer dibujo usa las del sistema)
+Promise.all(['700 68px "Libre Caslon Text"', 'italic 56px "Libre Caslon Text"', '46px "Instrument Sans"', '600 44px "Instrument Sans"'].map(f => document.fonts.load(f)))
+  .then(() => {
+    placards.forEach(({ tex, o }) => { drawPlacard(tex.image.getContext('2d'), o); tex.needsUpdate = true; });
+    signs.forEach(({ t, sala }) => { drawSign(t.image.getContext('2d'), sala); t.needsUpdate = true; });
+  })
   .catch(() => {});
 
-// Controles: arrastrar para mirar, teclado para caminar, clic para ir a una obra
+// Marca dorada en el suelo al caminar hasta un punto
+const marker = new THREE.Mesh(new THREE.RingGeometry(.22, .3, 40), new THREE.MeshBasicMaterial({ color: '#C9A24E', transparent: true, opacity: 0, depthWrite: false }));
+marker.rotation.x = -Math.PI / 2; scene.add(marker);
+let markerT = 0;
+
+const $ = id => document.getElementById(id);
+const ficha = $('ficha');
+
+// Carga de las obras: primero las más cercanas a la entrada; progreso visible en la portada y en la barra
+const START = new THREE.Vector3(0, EYE, L1 - 1.2);
+const loader = new THREE.TextureLoader();
+let loaded = 0, failed = 0;
+function showLoad() {
+  const total = OBRAS.length, done = loaded + failed;
+  $('carga-barra').value = done / total;
+  let msg = `Cargando obras: ${done} de ${total}`;
+  if (done === total) msg = failed
+    ? `No se pudieron cargar ${failed} ${failed === 1 ? 'obra' : 'obras'}. Recarga la página para intentarlo de nuevo.`
+    : 'Todas las obras están listas.';
+  $('carga-texto').textContent = msg;
+  $('carga-barra').hidden = done === total;
+  $('estado-carga').textContent = msg;
+  $('estado-carga').hidden = intro || (done === total && !failed);
+}
+items.slice().sort((a, b) => Math.abs(a.z - START.z) - Math.abs(b.z - START.z)).forEach(it => {
+  loader.load(small ? it.o.img.replace('img/', 'img/m/') : it.o.img, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+    // Sin sombreado ni tone mapping: el lienzo muestra sus colores reales, como bajo luz de museo
+    it.canvas.material = new THREE.MeshBasicMaterial({ map: tex, color: '#EDE7DD', toneMapped: false });
+    loaded++; showLoad();
+  }, undefined, () => { failed++; showLoad(); });
+});
+
+// Estado de la cámara
 let yaw = 0, pitch = 0;           // yaw 0 = mirando hacia -z, el interior de la galería
-camera.position.set(0, EYE, ROOM.l / 2 - 1.2);
+camera.position.copy(START);
 const keys = new Set();
-let tween = null, active = -1;
+let tween = null, active = -1, intro = true, sala = 0;
+const crosses = (a, b) => (a > 0) !== (b > 0);
+const DOORWAY = new THREE.Vector3(0, EYE, 0);
+
+// Ayuda: se oculta sola unos segundos después de que la persona empieza a moverse
+let helpTimer = 0;
+function moved() { if (!helpTimer) helpTimer = setTimeout(() => { $('help').hidden = true; }, 8000); }
+let avisoTimer = 0;
+function aviso(text) {
+  $('aviso').textContent = text; $('aviso').hidden = false;
+  clearTimeout(avisoTimer); avisoTimer = setTimeout(() => { $('aviso').hidden = true; }, 4000);
+}
+
+// Teclado: W A S D o flechas para moverse (← → giran), Mayús corre, Enter abre el cuadro de delante, Esc cierra
 addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('button')) return;
+  const t = e.target;
+  if (t.closest && t.closest('input, textarea, dialog')) return;
+  if (t.closest && t.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+  if (e.key === 'Escape') { closeFicha(true); return; }
+  if (e.key === 'Enter') { if (!intro) openFacing(); return; }
+  if (e.key.startsWith('Arrow')) e.preventDefault();
   keys.add(e.key.toLowerCase());
-  if (e.key === 'Escape') closeFicha();
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 
-const el = renderer.domElement;
+// Ratón y dedo: arrastrar mira; clic o toque en un cuadro abre su ficha, en el suelo camina hasta allí
+const ray = new THREE.Raycaster();
+const pickables = [...clickable, floor, ...blockers];
 let drag = null;
 el.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; el.setPointerCapture(e.pointerId); });
 el.addEventListener('pointermove', e => {
@@ -413,42 +626,81 @@ el.addEventListener('pointermove', e => {
   yaw += (e.clientX - drag.x) * 0.004;
   pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag.y) * 0.004, -0.9, 0.9);
   drag.x = e.clientX; drag.y = e.clientY;
-  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) tween = null;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) { tween = null; moved(); }
 });
 el.addEventListener('pointerup', e => {
-  const moved = drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5;
+  const wasDrag = drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5;
   drag = null;
-  if (moved) return;
-  const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(clickable)[0];
-  if (hit) goTo(hit.object.userData.index);
+  if (wasDrag || intro) return;
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  if (!hit) return;
+  if (hit.object.userData.index !== undefined) goTo(hit.object.userData.index);
+  else if (hit.object === floor) walkTo(hit.point);
 });
 
+const clampX = x => THREE.MathUtils.clamp(x, -ROOM.w / 2 + .6, ROOM.w / 2 - .6);
+const clampZ = z => THREE.MathUtils.clamp(z, -L2 + .6, L1 - .6);
+function walkTo(p) {
+  const to = new THREE.Vector3(clampX(p.x), EYE, clampZ(p.z));
+  if (Math.abs(to.z) < .5 && Math.abs(to.x) > DOOR.w / 2 - .4) to.z = p.z >= 0 ? .5 : -.5; // no pegarse al tabique
+  const via = crosses(camera.position.z, to.z) ? DOORWAY : null;
+  const dist = via ? camera.position.distanceTo(via) + via.distanceTo(to) : camera.position.distanceTo(to);
+  tween = { from: camera.position.clone(), via, to, yaw0: yaw, yaw1: yaw, pitch0: pitch, pitch1: 0, t: 0, d: reduceMotion ? .001 : Math.max(.4, dist / 4) };
+  marker.position.set(to.x, .012, to.z); markerT = 1;
+  closeFicha(false); moved();
+}
+
 // Distancia a la que el cuadro y su cartela caben en el hueco que deja la ficha
-function viewFor(it) {
+function freeArea() {
   const W = innerWidth, H = innerHeight, sheet = matchMedia('(max-width: 640px)').matches;
+  // offsetLeft/Top ignoran el transform de la animación de entrada
+  if (!sheet) return { sheet, freeW: ficha.offsetLeft, freeH: H };
+  return { sheet, freeW: W, freeH: ficha.classList.contains('min') ? H - 88 : ficha.offsetTop };
+}
+function viewFor(it) {
+  const W = innerWidth, H = innerHeight, { freeW, freeH } = freeArea();
   const vTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const freeW = sheet ? W : ficha.offsetLeft, freeH = sheet ? ficha.offsetTop : H;
   const vT = vTan * freeH / H, hT = vTan * (W / H) * freeW / W;
   // 1.15: al inclinar la cámara hacia arriba, la parte baja del cuadro se ve más ancha
-  const d = THREE.MathUtils.clamp(Math.max((it.oh + 1.4) / (2 * vT), (it.ow * 1.15 + .6) / (2 * hT)), 1.4, ROOM.w - 1.5);
+  let d = THREE.MathUtils.clamp(Math.max((it.oh + 1.4) / (2 * vT), (it.ow * 1.15 + .6) / (2 * hT)), 1.4, ROOM.w - 1.5);
+  if (it.o.pared === 'fondo') d = Math.min(d, L2 - 1);
   const nx = Math.sin(it.ry), nz = Math.cos(it.ry);
   const tc = it.cy - .3; // entre el cuadro y la cartela
   return { pos: new THREE.Vector3(it.x + nx * d, EYE, it.z + nz * d), pitch: Math.atan2(tc - EYE, d) };
 }
-function goTo(i, duration = 1.2) {
+function goTo(i, duration = 1.2, focus = false) {
   i = (i + OBRAS.length) % OBRAS.length;
-  openFicha(i);
+  openFicha(i, focus);
   const it = items[i], v = viewFor(it);
   let dy = it.ry - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); // giro más corto
-  tween = { from: camera.position.clone(), to: v.pos, yaw0: yaw, yaw1: yaw + dy, pitch0: pitch, pitch1: v.pitch, t: 0, d: reduceMotion ? 0.001 : duration };
+  const via = crosses(camera.position.z, v.pos.z) ? DOORWAY : null; // entre salas se pasa por la puerta
+  tween = { from: camera.position.clone(), via, to: v.pos, yaw0: yaw, yaw1: yaw + dy, pitch0: pitch, pitch1: v.pitch, t: 0,
+            d: reduceMotion ? 0.001 : duration * (via ? 1.8 : 1) };
+}
+// Enter: el cuadro más centrado en la vista, en la misma sala y a menos de 25 m
+function openFacing() {
+  const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  let best = -1, bestCos = .75;
+  for (const it of items) {
+    if (crosses(camera.position.z, it.z)) continue;
+    const v = it.group.position.clone().sub(camera.position);
+    if (v.length() > 25) continue;
+    const c = v.normalize().dot(fwd);
+    if (c > bestCos) { bestCos = c; best = it.i; }
+  }
+  if (best >= 0) goTo(best, 1.2, true);
+  else aviso('No hay ningún cuadro delante. Gira con las flechas o abre el índice de obras.');
 }
 
 // Ficha
-const $ = id => document.getElementById(id);
-const ficha = $('ficha');
-function openFicha(i) {
+function setMin(min) {
+  ficha.classList.toggle('min', min);
+  $('plegar').setAttribute('aria-expanded', String(!min));
+  $('plegar').textContent = min ? 'Mostrar ficha' : 'Ocultar ficha';
+  $('ficha-cuerpo').inert = min;
+}
+function openFicha(i, focus) {
   active = i;
   const o = OBRAS[i];
   $('f-pos').textContent = `Obra ${i + 1} de ${OBRAS.length}`;
@@ -460,30 +712,70 @@ function openFicha(i) {
   $('f-coleccion').textContent = o.coleccion;
   $('f-texto').textContent = o.texto;
   $('f-detalle').textContent = o.detalle;
-  ficha.classList.add('open'); ficha.inert = false;
+  setMin(false);
+  ficha.classList.add('open'); ficha.inert = false; ficha.scrollTop = 0;
   frameView();
+  if (focus) $('f-titulo').focus({ preventScroll: true });
 }
-function closeFicha() { ficha.classList.remove('open'); ficha.inert = true; active = -1; frameView(); }
+function closeFicha(restoreFocus) {
+  if (active < 0) return;
+  const hadFocus = ficha.contains(document.activeElement);
+  ficha.classList.remove('open'); ficha.inert = true; active = -1; frameView();
+  if (restoreFocus && hadFocus) el.focus();
+}
 // Centra la vista en el hueco que deja la ficha (a la izquierda en escritorio, arriba en móvil)
 function frameView() {
   const W = innerWidth, H = innerHeight;
   if (active < 0) return camera.clearViewOffset();
-  const sheet = matchMedia('(max-width: 640px)').matches;
-  // offsetLeft/Top ignoran el transform de la animación de entrada
-  camera.setViewOffset(W, H, sheet ? 0 : (W - ficha.offsetLeft) / 2, sheet ? (H - ficha.offsetTop) / 2 : 0, W, H);
+  const { sheet, freeW, freeH } = freeArea();
+  camera.setViewOffset(W, H, sheet ? 0 : (W - freeW) / 2, sheet ? (H - freeH) / 2 : 0, W, H);
 }
-$('cerrar').onclick = closeFicha;
+$('cerrar').onclick = () => closeFicha(true);
 $('prev').onclick = () => goTo(active - 1);
 $('next').onclick = () => goTo(active + 1);
+$('plegar').onclick = () => { setMin(!ficha.classList.contains('min')); frameView(); };
+
+// Índice de obras con buscador
+const indice = $('indice');
+const norm = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const groups = [];
+for (const s of [1, 2]) {
+  const h3 = document.createElement('h3'); h3.textContent = SALAS[s];
+  const buttons = items.filter(it => it.o.sala === s).map(it => {
+    const b = document.createElement('button');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = it.o.titulo;
+    const a = document.createElement('span'); a.className = 'a'; a.textContent = `${it.o.autor}, ${it.o.fecha}`;
+    b.append(t, a); b.dataset.q = norm(`${it.o.titulo} ${it.o.autor}`);
+    b.onclick = () => { indice.close(); if (intro) $('entrar').click(); goTo(it.i, 1.2, true); };
+    return b;
+  });
+  $('lista').append(h3, ...buttons);
+  groups.push({ h3, buttons });
+}
+$('buscar').addEventListener('input', e => {
+  const q = norm(e.target.value.trim());
+  let shown = 0;
+  for (const { h3, buttons } of groups) {
+    let n = 0;
+    for (const b of buttons) { b.hidden = !b.dataset.q.includes(q); if (!b.hidden) n++; }
+    h3.hidden = n === 0; shown += n;
+  }
+  $('vacio').hidden = shown > 0;
+  $('vacio').textContent = `Ninguna obra coincide con «${e.target.value.trim()}». Prueba con el nombre del artista.`;
+});
+$('abrir-indice').onclick = () => { indice.showModal(); };
+$('cerrar-indice').onclick = () => indice.close();
+indice.addEventListener('click', e => { if (e.target === indice) indice.close(); }); // clic fuera del índice
 
 // Entrada: la cámara avanza hacia la galería
-let intro = true;
 $('entrar').onclick = () => {
   $('intro').classList.add('hidden');
-  intro = false;
-  tween = { from: camera.position.clone(), to: new THREE.Vector3(0, EYE, ROOM.l / 2 - 6), yaw0: yaw, yaw1: yaw, pitch0: 0, pitch1: 0, t: 0, d: reduceMotion ? 0.001 : 2.4 };
+  intro = false; showLoad();
+  tween = { from: camera.position.clone(), to: new THREE.Vector3(0, EYE, L1 - 6), yaw0: yaw, yaw1: yaw, pitch0: 0, pitch1: 0, t: 0, d: reduceMotion ? 0.001 : 2.4 };
+  el.focus({ preventScroll: true });
 };
 $('entrar').focus();
+showLoad();
 // Enlace directo a una obra: index.html#obra=3
 const m = location.hash.match(/obra=(\d+)/);
 if (m && +m[1] >= 1 && +m[1] <= OBRAS.length) { $('entrar').click(); goTo(+m[1] - 1, 0.001); }
@@ -498,21 +790,33 @@ renderer.setAnimationLoop(() => {
   if (tween) {
     tween.t += dt / tween.d;
     const k = ease(Math.min(tween.t, 1));
-    camera.position.lerpVectors(tween.from, tween.to, k);
+    if (tween.via) { // dos tramos: hasta la puerta y desde ella
+      if (k < .5) camera.position.lerpVectors(tween.from, tween.via, k * 2);
+      else camera.position.lerpVectors(tween.via, tween.to, (k - .5) * 2);
+    } else camera.position.lerpVectors(tween.from, tween.to, k);
     yaw = THREE.MathUtils.lerp(tween.yaw0, tween.yaw1, k);
     pitch = THREE.MathUtils.lerp(tween.pitch0, tween.pitch1, k);
     if (tween.t >= 1) tween = null;
   } else if (!intro) {
     const f = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
-    const s = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft'));
+    const s = keys.has('d') - keys.has('a');
+    const turn = keys.has('arrowleft') - keys.has('arrowright');
+    if (turn) { yaw += turn * 1.8 * dt; moved(); }
     if (f || s) {
-      const speed = 3.2 * dt;
-      camera.position.x += (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed;
-      camera.position.z += (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed;
-      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -ROOM.w / 2 + .6, ROOM.w / 2 - .6);
-      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -ROOM.l / 2 + .6, ROOM.l / 2 - .6);
+      const speed = (keys.has('shift') ? 7 : 3.2) * dt; // Mayús para correr
+      let nx = clampX(camera.position.x + (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed);
+      let nz = clampZ(camera.position.z + (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed);
+      // El tabique solo se cruza por la puerta
+      if (Math.abs(nx) > DOOR.w / 2 - .35 && (Math.abs(nz) < .45 || crosses(camera.position.z, nz))) {
+        if (Math.abs(camera.position.z) < .45) nx = camera.position.x; else nz = camera.position.z;
+      }
+      camera.position.x = nx; camera.position.z = nz;
+      moved();
     }
   }
+  const now = camera.position.z > 0 ? 1 : 2;
+  if (now !== sala) { sala = now; $('sala').textContent = SALAS[sala]; }
+  if (markerT > 0) { markerT -= dt * 1.2; marker.material.opacity = Math.max(0, markerT) * .9; }
   camera.rotation.set(pitch, yaw, 0); // pitch > 0 = mirar arriba
   renderer.render(scene, camera);
 });
