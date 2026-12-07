@@ -1,6 +1,6 @@
 # Museo Umbral
 
-Una galería de museo en 3D que se recorre desde el navegador, con 17 obras maestras colgadas a su tamaño real, en marcos dorados y con su cartela debajo. Al hacer clic en un cuadro o en su cartela, la cámara se coloca delante y aparece su ficha: autor, fecha, técnica, medidas, dónde está la obra original, un poco de historia y un detalle en el que fijarse.
+Un museo en 3D que se recorre desde el navegador: dos salas (Velázquez y Goya; de Botticelli a Klimt) con 25 obras maestras colgadas a su tamaño real, cada una con su marco y su cartela debajo. Al hacer clic en un cuadro o en su cartela, la cámara se coloca delante y aparece su ficha: autor, fecha, técnica, medidas, dónde está la obra original, un poco de historia y un detalle en el que fijarse.
 
 **[Ver la demo](https://matthew-garay.github.io/museo-3d/)**
 
@@ -9,17 +9,21 @@ Una galería de museo en 3D que se recorre desde el navegador, con 17 obras maes
 ## Cómo se usa
 
 - **Mirar:** arrastra con el ratón o el dedo.
-- **Caminar:** `W A S D` o las flechas.
-- **Ver una obra:** clic en el cuadro o en su cartela. Con *Obra anterior* y *Obra siguiente* recorres la galería entera, también solo con el teclado.
-- **Enlazar una obra:** añade `#obra=N` a la dirección, por ejemplo [`#obra=3`](https://matthew-garay.github.io/museo-3d/#obra=3) para Las meninas.
+- **Caminar:** toca o haz clic en el suelo para ir hasta allí. Con teclado, `W A S D` o `↑ ↓` para avanzar, `← →` para girar y `Mayús` para correr.
+- **Ver una obra:** clic en el cuadro o en su cartela, o `Enter` para abrir el que tienes delante. Con *Obra anterior* y *Obra siguiente* recorres el museo entero.
+- **Índice de obras:** lista de las 25 obras por sala, con buscador por título o artista.
+- **En el móvil:** *Ocultar ficha* la pliega para ver la obra entera.
+- **Enlazar una obra:** añade `#obra=N` a la dirección, por ejemplo [`#obra=6`](https://matthew-garay.github.io/museo-3d/#obra=6) para Las meninas.
 
 ## Cómo está hecho
 
 Un único `index.html` con [Three.js](https://threejs.org/) 0.160, sin compilación ni dependencias que instalar.
 
-- Cada cuadro se cuelga a su tamaño real a partir de sus medidas, y la galería se alarga sola para que quepan todos.
-- Los marcos son tres anillos biselados (moldura, filete y lino) con material de oro y reflejos de un mapa de entorno.
-- Las cartelas, el suelo de roble y el relieve del oro se dibujan en `<canvas>`; cada cuadro tiene su foco colgado de un raíl.
+- Cada cuadro se cuelga a su tamaño real a partir de sus medidas, y cada sala se alarga sola para que quepan todas sus obras.
+- Los marcos son tres anillos biselados (moldura, filete e interior) en tres estilos: oro con pátina, ébano y madera con paspartú.
+- La luz es un baño uniforme por pared, con un halo suave tras cada obra: sin un foco por cuadro, funciona bien en móviles.
+- Las cartelas, los rótulos, el suelo de roble y la pátina del oro se dibujan en `<canvas>`.
+- Las obras cercanas a la entrada cargan primero, con el progreso visible; en móviles se usan copias de 1024 px (`img/m/`).
 - Con la ficha abierta, el encuadre se desplaza al espacio libre: a la izquierda en escritorio, arriba en el móvil.
 - Respeta `prefers-reduced-motion`: sin animaciones de cámara si el sistema lo pide.
 
@@ -53,6 +57,14 @@ Todas las obras son de dominio público. Las reproducciones provienen de Wikimed
 | Saturno devorando a su hijo (1819–1823) | Francisco de Goya | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Francisco_de_Goya,_Saturno_devorando_a_su_hijo_%281819-1823%29.jpg) |
 | Vista de Delft (c. 1660–1661) | Johannes Vermeer | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_View_of_Delft_-_92_-_Mauritshuis.jpg) |
 | El arte de la pintura (c. 1666–1668) | Johannes Vermeer | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jan_Vermeer_-_The_Art_of_Painting_-_Google_Art_Project.jpg) |
+| Cristo crucificado (c. 1632) | Diego Velázquez | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Cristo_crucificado.jpg) |
+| La Venus del espejo (1647–1651) | Diego Velázquez | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Diego_Vel%C3%A1zquez_-_Rokeby_Venus.jpg) |
+| Retrato de Inocencio X (1650) | Diego Velázquez | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Diego_Vel%C3%A1zquez,_Portrait_du_pape_Innocent_X,_1650,_huile_sur_toile,_140_%C3%97_120_cm,_Rome,_Galleria_Doria_Pamphilj_%28inv._237%29.jpg) |
+| Las hilanderas (c. 1657) | Diego Velázquez | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vel%C3%A1zquez_-_La_F%C3%A1bula_de_Aracne_o_Las_Hilanderas_%28Museo_del_Prado,_1657-58%29.jpg) |
+| La maja desnuda (c. 1795–1800) | Francisco de Goya | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Maja_desnuda_%28museo_del_Prado%29.jpg) |
+| La maja vestida (c. 1800–1807) | Francisco de Goya | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Goya_Maja_ubrana2.jpg) |
+| El dos de mayo de 1808 en Madrid (1814) | Francisco de Goya | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:El_dos_de_mayo_de_1808_en_Madrid.jpg) |
+| Duelo a garrotazos (1820–1823) | Francisco de Goya | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Duelo_a_garrotazos,_por_Goya.jpg) |
 | El jardín de las delicias (c. 1490–1500) | El Bosco | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Garden_of_Earthly_Delights_by_Bosch_High_Resolution_2.jpg) |
 
 "Museo Umbral" es un museo ficticio creado para este proyecto.
