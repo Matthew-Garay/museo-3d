@@ -23,7 +23,7 @@ Un único `index.html` con [Three.js](https://threejs.org/) 0.160, sin compilaci
 - Los marcos son tres anillos biselados (moldura, filete e interior) en tres estilos: oro con pátina, ébano y madera con paspartú.
 - La luz es un baño uniforme por pared, con un halo suave tras cada obra: sin un foco por cuadro, funciona bien en móviles.
 - Las cartelas, los rótulos, el suelo de roble y la pátina del oro se dibujan en `<canvas>`.
-- Las obras cercanas a la entrada cargan primero, con el progreso visible; en móviles se usan copias de 1024 px (`img/m/`).
+- Todas las obras arrancan con copias ligeras de 1024 px (`img/m/`, 3,7 MB en total), las cercanas a la entrada primero; la versión de 2048 px solo se descarga al acercarse a menos de 7 m o al abrir la ficha, y nunca en móviles.
 - Con la ficha abierta, el encuadre se desplaza al espacio libre: a la izquierda en escritorio, arriba en el móvil.
 - Respeta `prefers-reduced-motion`: sin animaciones de cámara si el sistema lo pide.
 
