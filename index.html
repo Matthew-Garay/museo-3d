@@ -90,8 +90,9 @@
   #ficha .texto { font: 400 1rem/1.7 "Libre Caslon Text", serif; margin: 0 0 1rem; max-width: 60ch; }
   #ficha .detalle { border-left: 3px solid var(--gilt); padding-left: 1rem; font-size: .92rem; color: #2E3430; margin: 0 0 1.5rem; }
   #ficha nav { margin-top: auto; display: flex; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
-  #ficha nav button { flex: 1; padding: .7rem .5rem; border: 1px solid #C9CCC6; background: transparent; color: var(--ink); border-radius: 2px; min-height: 44px; }
-  #ficha nav button:hover, .plegar:hover { background: #EFEFEA; }
+  #ficha nav button, #zoom { flex: 1; padding: .7rem .5rem; border: 1px solid #C9CCC6; background: transparent; color: var(--ink); border-radius: 2px; min-height: 44px; }
+  #zoom { flex: none; }
+  #ficha nav button:hover, #zoom:hover, .plegar:hover { background: #EFEFEA; }
   .cerrar { position: absolute; top: .75rem; right: .75rem; width: 44px; height: 44px; border: 0; background: transparent; font-size: 1.6rem; line-height: 1; color: var(--muted); }
 
   /* Índice de obras */
@@ -140,11 +141,12 @@
 <div id="barra">
   <p class="chip" id="sala" aria-live="polite"></p>
   <button class="btn" id="abrir-indice" aria-haspopup="dialog">Índice de obras</button>
+  <button class="btn" id="visita" aria-pressed="false">Visita guiada</button>
   <p class="chip" id="estado-carga" hidden></p>
   <p class="chip" id="aviso" role="status" hidden></p>
   <p class="chip" id="help">
-    <span class="mouse">Arrastra para mirar. <kbd>W A S D</kbd> o flechas para caminar y girar (<kbd>Mayús</kbd> corre), clic en el suelo para ir allí y <kbd>Enter</kbd> abre el cuadro que tienes delante.</span>
-    <span class="touch">Arrastra para mirar, toca el suelo para caminar y toca un cuadro para ver su ficha.</span>
+    <span class="mouse">Arrastra para mirar. <kbd>W A S D</kbd> o flechas para caminar y girar (<kbd>Mayús</kbd> corre), clic en el suelo para ir allí, <kbd>Enter</kbd> abre el cuadro que tienes delante y doble clic en un cuadro lo muestra de cerca.</span>
+    <span class="touch">Arrastra para mirar, toca el suelo para caminar y toca un cuadro para ver su ficha; «Ver de cerca» acerca la vista.</span>
   </p>
 </div>
 
@@ -165,6 +167,7 @@
     </dl>
     <p class="texto" id="f-texto"></p>
     <p class="detalle" id="f-detalle"></p>
+    <button id="zoom">Ver de cerca</button>
     <nav aria-label="Recorrido de obras">
       <button id="prev">Obra anterior</button>
       <button id="next">Obra siguiente</button>
@@ -621,7 +624,8 @@ addEventListener('keydown', e => {
   const t = e.target;
   if (t.closest && t.closest('input, textarea, dialog')) return;
   if (t.closest && t.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
-  if (e.key === 'Escape') { closeFicha(true); return; }
+  if (e.key !== 'Tab' && e.key !== 'Shift') setTour(false);
+  if (e.key === 'Escape') { if (zoomed >= 0) goTo(zoomed, 1.2, true); else closeFicha(true); return; }
   if (e.key === 'Enter') { if (!intro) openFacing(); return; }
   if (e.key.startsWith('Arrow')) e.preventDefault();
   keys.add(e.key.toLowerCase());
@@ -633,7 +637,7 @@ addEventListener('blur', () => keys.clear());
 const ray = new THREE.Raycaster();
 const pickables = [...clickable, floor, ...blockers];
 let drag = null;
-el.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; el.setPointerCapture(e.pointerId); });
+el.addEventListener('pointerdown', e => { setTour(false); drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; el.setPointerCapture(e.pointerId); });
 el.addEventListener('pointermove', e => {
   if (!drag) return;
   yaw += (e.clientX - drag.x) * 0.004;
@@ -651,6 +655,14 @@ el.addEventListener('pointerup', e => {
   if (hit.object.userData.index !== undefined) goTo(hit.object.userData.index);
   else if (hit.object === floor) walkTo(hit.point);
 });
+// Doble clic en el lienzo: se acerca a ese punto del cuadro
+el.addEventListener('dblclick', e => {
+  if (intro) return;
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  const i = hit ? hit.object.userData.index : undefined;
+  if (i !== undefined && hit.object === items[i].canvas) zoomAt(i, hit.point);
+});
 
 const clampX = x => THREE.MathUtils.clamp(x, -ROOM.w / 2 + .6, ROOM.w / 2 - .6);
 const clampZ = z => THREE.MathUtils.clamp(z, -L2 + .6, L1 - .6);
@@ -660,7 +672,7 @@ function walkTo(p) {
   const via = crosses(camera.position.z, to.z) ? DOORWAY : null;
   const dist = via ? camera.position.distanceTo(via) + via.distanceTo(to) : camera.position.distanceTo(to);
   tween = { from: camera.position.clone(), via, to, yaw0: yaw, yaw1: yaw, pitch0: pitch, pitch1: 0, t: 0, d: reduceMotion ? .001 : Math.max(.4, dist / 4) };
-  marker.position.set(to.x, .012, to.z); markerT = 1;
+  marker.position.set(to.x, .012, to.z); markerT = 1; zoomed = -1;
   closeFicha(false); moved();
 }
 
@@ -684,6 +696,7 @@ function viewFor(it) {
 }
 function goTo(i, duration = 1.2, focus = false) {
   i = (i + OBRAS.length) % OBRAS.length;
+  zoomed = -1;
   openFicha(i, focus);
   const it = items[i], v = viewFor(it);
   upgrade(it);
@@ -692,6 +705,36 @@ function goTo(i, duration = 1.2, focus = false) {
   tween = { from: camera.position.clone(), via, to: v.pos, yaw0: yaw, yaw1: yaw + dy, pitch0: pitch, pitch1: v.pitch, t: 0,
             d: reduceMotion ? 0.001 : duration * (via ? 1.8 : 1) };
 }
+// Vista de detalle: frente al punto elegido, a la altura de ese punto y sin ficha que tape
+let zoomed = -1;
+function zoomAt(i, p) {
+  setTour(false);
+  const it = items[i];
+  closeFicha(true); upgrade(it);
+  const d = THREE.MathUtils.clamp(Math.min(it.w, it.h) * .5, .55, 1);
+  const to = p.clone().add(new THREE.Vector3(Math.sin(it.ry) * d, 0, Math.cos(it.ry) * d));
+  to.y = THREE.MathUtils.clamp(p.y, 1, ROOM.h - .6);
+  let dy = it.ry - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  tween = { from: camera.position.clone(), to, yaw0: yaw, yaw1: yaw + dy, pitch0: pitch, pitch1: 0, t: 0, d: reduceMotion ? .001 : 1 };
+  zoomed = i;
+  aviso('Vista de detalle. Doble clic en otra zona para acercarte allí; Esc vuelve a la ficha.');
+}
+
+// Visita guiada: recorre las obras en orden con una pausa en cada una; cualquier interacción la detiene
+const TOUR_PAUSE = 9;
+let tour = false, tourAt = 0; // tourAt: momento (reloj real) de pasar a la siguiente obra
+function setTour(on) {
+  if (on === tour) return;
+  tour = on;
+  $('visita').setAttribute('aria-pressed', String(on));
+  $('visita').textContent = on ? 'Detener visita' : 'Visita guiada';
+  if (!on) return;
+  if (intro) $('entrar').click();
+  goTo(active + 1); tourAt = 0;
+  aviso('Visita guiada: toca la pantalla o pulsa una tecla para detenerla.');
+}
+$('visita').onclick = () => setTour(!tour);
+
 // Enter: el cuadro más centrado en la vista, en la misma sala y a menos de 25 m
 function openFacing() {
   const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
@@ -732,6 +775,7 @@ function openFicha(i, focus) {
   if (focus) $('f-titulo').focus({ preventScroll: true });
 }
 function closeFicha(restoreFocus) {
+  setTour(false);
   if (active < 0) return;
   const hadFocus = ficha.contains(document.activeElement);
   ficha.classList.remove('open'); ficha.inert = true; active = -1; frameView();
@@ -745,8 +789,9 @@ function frameView() {
   camera.setViewOffset(W, H, sheet ? 0 : (W - freeW) / 2, sheet ? (H - freeH) / 2 : 0, W, H);
 }
 $('cerrar').onclick = () => closeFicha(true);
-$('prev').onclick = () => goTo(active - 1);
-$('next').onclick = () => goTo(active + 1);
+$('prev').onclick = () => { setTour(false); goTo(active - 1); };
+$('next').onclick = () => { setTour(false); goTo(active + 1); };
+$('zoom').onclick = () => zoomAt(active, items[active].canvas.getWorldPosition(new THREE.Vector3()));
 $('plegar').onclick = () => { setMin(!ficha.classList.contains('min')); frameView(); };
 
 // Índice de obras con buscador
@@ -777,7 +822,7 @@ $('buscar').addEventListener('input', e => {
   $('vacio').hidden = shown > 0;
   $('vacio').textContent = `Ninguna obra coincide con «${e.target.value.trim()}». Prueba con el nombre del artista.`;
 });
-$('abrir-indice').onclick = () => { indice.showModal(); };
+$('abrir-indice').onclick = () => { setTour(false); indice.showModal(); };
 $('cerrar-indice').onclick = () => indice.close();
 indice.addEventListener('click', e => { if (e.target === indice) indice.close(); }); // clic fuera del índice
 
@@ -812,6 +857,13 @@ renderer.setAnimationLoop(() => {
     yaw = THREE.MathUtils.lerp(tween.yaw0, tween.yaw1, k);
     pitch = THREE.MathUtils.lerp(tween.pitch0, tween.pitch1, k);
     if (tween.t >= 1) tween = null;
+  } else if (tour) {
+    // la pausa empieza al llegar y se mide en tiempo real, no en fotogramas
+    if (!tourAt) tourAt = clock.elapsedTime + TOUR_PAUSE;
+    else if (clock.elapsedTime >= tourAt) {
+      if (active === OBRAS.length - 1) { setTour(false); aviso('Fin de la visita guiada.'); }
+      else { goTo(active + 1); tourAt = 0; }
+    }
   } else if (!intro) {
     const f = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
     const s = keys.has('d') - keys.has('a');
@@ -826,6 +878,8 @@ renderer.setAnimationLoop(() => {
         if (Math.abs(camera.position.z) < .45) nx = camera.position.x; else nz = camera.position.z;
       }
       camera.position.x = nx; camera.position.z = nz;
+      camera.position.y += (EYE - camera.position.y) * Math.min(1, dt * 4); // al salir del detalle vuelve a la altura de los ojos
+      zoomed = -1;
       moved();
     }
   }
