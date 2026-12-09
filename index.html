@@ -184,7 +184,7 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.min.js",
   "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
 } }
 </script>
@@ -577,14 +577,27 @@ function showLoad() {
   $('estado-carga').textContent = msg;
   $('estado-carga').hidden = intro || (done === total && !failed);
 }
-items.slice().sort((a, b) => Math.abs(a.z - START.z) - Math.abs(b.z - START.z)).forEach(it => {
-  loader.load(small ? it.o.img.replace('img/', 'img/m/') : it.o.img, tex => {
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+// level 1 = copia de 1024 px (img/m/), level 2 = 2048 px; nunca se baja de nivel si llegan desordenadas
+function applyTex(it, tex, level) {
+  if ((it.level || 0) >= level) return tex.dispose();
+  it.level = level;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+  if (it.canvas.material === loadingMat) {
     // Sin sombreado ni tone mapping: el lienzo muestra sus colores reales, como bajo luz de museo
     it.canvas.material = new THREE.MeshBasicMaterial({ map: tex, color: '#EDE7DD', toneMapped: false });
-    loaded++; showLoad();
-  }, undefined, () => { failed++; showLoad(); });
+  } else { const old = it.canvas.material.map; it.canvas.material.map = tex; old.dispose(); }
+}
+// Al abrir: todas las obras en 1024 px (3,7 MB en vez de 14 MB), las más cercanas a la entrada primero
+items.slice().sort((a, b) => Math.abs(a.z - START.z) - Math.abs(b.z - START.z)).forEach(it => {
+  loader.load(it.o.img.replace('img/', 'img/m/'), tex => { applyTex(it, tex, 1); loaded++; showLoad(); },
+    undefined, () => { failed++; showLoad(); });
 });
+// Alta resolución solo al acercarse o abrir la ficha, y nunca en móviles; si falla se queda la de 1024 px
+function upgrade(it) {
+  if (small || it.hd) return;
+  it.hd = true;
+  loader.load(it.o.img, tex => applyTex(it, tex, 2));
+}
 
 // Estado de la cámara
 let yaw = 0, pitch = 0;           // yaw 0 = mirando hacia -z, el interior de la galería
@@ -673,6 +686,7 @@ function goTo(i, duration = 1.2, focus = false) {
   i = (i + OBRAS.length) % OBRAS.length;
   openFicha(i, focus);
   const it = items[i], v = viewFor(it);
+  upgrade(it);
   let dy = it.ry - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); // giro más corto
   const via = crosses(camera.position.z, v.pos.z) ? DOORWAY : null; // entre salas se pasa por la puerta
   tween = { from: camera.position.clone(), via, to: v.pos, yaw0: yaw, yaw1: yaw + dy, pitch0: pitch, pitch1: v.pitch, t: 0,
@@ -786,6 +800,7 @@ const ease = t => 1 - Math.pow(1 - t, 3);
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05);
   if (intro) yaw = Math.sin(clock.elapsedTime * .2) * .12; // leve vaivén tras la portada
+  else for (const it of items) if (!it.hd && camera.position.distanceToSquared(it.group.position) < 49) upgrade(it); // a menos de 7 m
 
   if (tween) {
     tween.t += dt / tween.d;
