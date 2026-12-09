@@ -11,6 +11,8 @@ Un museo en 3D que se recorre desde el navegador: dos salas (Velázquez y Goya; 
 - **Mirar:** arrastra con el ratón o el dedo.
 - **Caminar:** toca o haz clic en el suelo para ir hasta allí. Con teclado, `W A S D` o `↑ ↓` para avanzar, `← →` para girar y `Mayús` para correr.
 - **Ver una obra:** clic en el cuadro o en su cartela, o `Enter` para abrir el que tienes delante. Con *Obra anterior* y *Obra siguiente* recorres el museo entero.
+- **Ver de cerca:** doble clic en cualquier punto de un cuadro, o el botón *Ver de cerca* de la ficha, acerca la vista a ese detalle. `Esc` vuelve a la ficha.
+- **Visita guiada:** recorre las 25 obras en orden, con una pausa de 9 segundos en cada una. Se detiene al tocar la pantalla o pulsar una tecla.
 - **Índice de obras:** lista de las 25 obras por sala, con buscador por título o artista.
 - **En el móvil:** *Ocultar ficha* la pliega para ver la obra entera.
 - **Enlazar una obra:** añade `#obra=N` a la dirección, por ejemplo [`#obra=6`](https://matthew-garay.github.io/museo-3d/#obra=6) para Las meninas.
