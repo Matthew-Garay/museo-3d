@@ -1,10 +1,53 @@
+<div align="center">
+
+<img src="assets/logo.svg" alt="Logo de Museo Umbral" width="88">
+
 # Museo Umbral
 
-Un museo en 3D que se recorre desde el navegador: dos salas (Velázquez y Goya; de Botticelli a Klimt) con 25 obras maestras colgadas a su tamaño real, cada una con su marco y su cartela debajo. Al hacer clic en un cuadro o en su cartela, la cámara se coloca delante y aparece su ficha: autor, fecha, técnica, medidas, dónde está la obra original, un poco de historia y un detalle en el que fijarse.
+**Un museo en 3D que se recorre desde el navegador: dos salas y 25 obras maestras a tamaño real, cada una con su ficha.**
 
-**[Ver la demo](https://matthew-garay.github.io/museo-3d/)**
+Three.js &nbsp;·&nbsp; HTML y JavaScript &nbsp;·&nbsp; Sin instalación
 
-![El jardín de las delicias en la pared del fondo, con su ficha abierta](captura.png)
+<br>
+
+<p align="center">
+  <a href="https://matthew-garay.github.io/museo-3d/"><img src="captura.png" alt="El jardín de las delicias en la pared del fondo, con su ficha abierta" width="900"></a><br>
+  <sub><b>Sala con la ficha abierta</b> · autor, técnica, medidas e historia</sub>
+</p>
+
+</div>
+
+<br>
+
+## Cómo verlo
+
+**En línea (recomendado):** entra en **[matthew-garay.github.io/museo-3d](https://matthew-garay.github.io/museo-3d/)**.
+
+**En tu equipo:** hace falta un servidor, porque el navegador bloquea las texturas abiertas con `file://`.
+
+```bash
+git clone https://github.com/Matthew-Garay/museo-3d.git
+cd museo-3d
+```
+
+```bash
+python -m http.server 8000
+```
+
+Después abre <http://localhost:8000>.
+
+## Requisitos
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/navegador.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Navegador actual con WebGL</b><br><sub>Funciona en computadora y en móvil.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="56"><img src="assets/requirements/network.svg" alt="" width="40" height="40"></td>
+    <td valign="top"><b>Conexión a internet</b><br><sub>Three.js se carga por CDN.</sub></td>
+  </tr>
+</table>
 
 ## Cómo se usa
 
@@ -29,13 +72,37 @@ Un único `index.html` con [Three.js](https://threejs.org/) 0.160, sin compilaci
 - Con la ficha abierta, el encuadre se desplaza al espacio libre: a la izquierda en escritorio, arriba en el móvil.
 - Respeta `prefers-reduced-motion`: sin animaciones de cámara si el sistema lo pide.
 
-Para probarlo en local hace falta un servidor (el navegador bloquea las texturas abiertas con `file://`):
+## Estructura del proyecto
 
-```
-python -m http.server 8000
+```text
+museo-3d/
+├── index.html    el museo completo
+├── img/          obras a 2048 px, y copias de 1024 px en img/m/
+└── LICENSE
 ```
 
-y abrir http://localhost:8000.
+## Preguntas frecuentes
+
+<details>
+<summary><b>¿Las obras tienen su tamaño real?</b></summary>
+
+Sí. Cada cuadro se cuelga a partir de sus medidas.
+
+</details>
+
+<details>
+<summary><b>¿El Museo Umbral existe?</b></summary>
+
+No. Es un museo ficticio creado para este proyecto.
+
+</details>
+
+<details>
+<summary><b>¿Puedo enlazar una obra?</b></summary>
+
+Sí: añade <code>#obra=N</code> a la dirección, por ejemplo <a href="https://matthew-garay.github.io/museo-3d/#obra=6">#obra=6</a> para Las meninas.
+
+</details>
 
 ## Créditos de las imágenes
 
@@ -69,4 +136,21 @@ Todas las obras son de dominio público. Las reproducciones provienen de Wikimed
 | Duelo a garrotazos (1820–1823) | Francisco de Goya | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Duelo_a_garrotazos,_por_Goya.jpg) |
 | El jardín de las delicias (c. 1490–1500) | El Bosco | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Garden_of_Earthly_Delights_by_Bosch_High_Resolution_2.jpg) |
 
-"Museo Umbral" es un museo ficticio creado para este proyecto.
+## Contacto
+
+<div align="center">
+
+<a href="https://matthew-garay.github.io/museo-3d/" title="Página del proyecto"><img src="assets/contact/web.svg" alt="Página del proyecto" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://github.com/Matthew-Garay" title="GitHub"><img src="assets/contact/github.svg" alt="GitHub" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://www.linkedin.com/in/matthewgarayperez/" title="LinkedIn"><img src="assets/contact/linkedin.svg" alt="LinkedIn" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="mailto:1911.garay.perez@gmail.com" title="Gmail"><img src="assets/contact/gmail.svg" alt="Gmail" width="52" height="52"></a>
+
+</div>
+
+<br>
+
+---
+
+<div align="center">
+
+<sub><b>Museo Umbral</b> &nbsp;·&nbsp; <a href="LICENSE">Licencia MIT</a></sub><br>
+<sub>Obras de dominio público, de Wikimedia Commons.</sub>
+
+</div>
