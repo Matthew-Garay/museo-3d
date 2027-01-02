@@ -51,6 +51,7 @@ Después abre <http://localhost:8000>.
 
 ## Cómo se usa
 
+- **Portada:** desplázate hacia abajo para recorrer el pasillo de entrada; la cámara se para ante cada cuadro y termina con el último a pantalla completa. Toca un cuadro (o pulsa `Enter`) para verlo de cerca y vuelve a tocar para regresar. *Entrar a la galería* pasa al museo en cualquier momento.
 - **Mirar:** arrastra con el ratón o el dedo.
 - **Caminar:** toca o haz clic en el suelo para ir hasta allí. Con teclado, `W A S D` o `↑ ↓` para avanzar, `← →` para girar y `Mayús` para correr.
 - **Ver una obra:** clic en el cuadro o en su cartela, o `Enter` para abrir el que tienes delante. Con *Obra anterior* y *Obra siguiente* recorres el museo entero.
@@ -62,7 +63,7 @@ Después abre <http://localhost:8000>.
 
 ## Cómo está hecho
 
-Un único `index.html` con [Three.js](https://threejs.org/) 0.160, sin compilación ni dependencias que instalar.
+Un `index.html` con [Three.js](https://threejs.org/) 0.160 y la portada en `portada.js` con [GSAP](https://gsap.com/) 3.12 y ScrollTrigger, todo desde CDN: sin compilación ni dependencias que instalar.
 
 - Cada cuadro se cuelga a su tamaño real a partir de sus medidas, y cada sala se alarga sola para que quepan todas sus obras.
 - Los marcos son tres anillos biselados (moldura, filete e interior) en tres estilos: oro con pátina, ébano y madera con paspartú.
@@ -70,14 +71,16 @@ Un único `index.html` con [Three.js](https://threejs.org/) 0.160, sin compilaci
 - Las cartelas, los rótulos, el suelo de roble y la pátina del oro se dibujan en `<canvas>`.
 - Todas las obras arrancan con copias ligeras de 1024 px (`img/m/`, 3,7 MB en total), las cercanas a la entrada primero; la versión de 2048 px solo se descarga al acercarse a menos de 7 m o al abrir la ficha, y nunca en móviles.
 - Con la ficha abierta, el encuadre se desplaza al espacio libre: a la izquierda en escritorio, arriba en el móvil.
-- Respeta `prefers-reduced-motion`: sin animaciones de cámara si el sistema lo pide.
+- La portada recorre un camino Catmull-Rom entre paredes y arcos: 3550 px de scroll con 0,38 s de suavizado, el 81,5 % para el trayecto y el 18,2 % para el acercamiento final (`power2.inOut`). Se carga aparte y se desmonta al entrar, así que un fallo de la CDN de GSAP no deja sin museo.
+- Respeta `prefers-reduced-motion`: sin animaciones de cámara si el sistema lo pide; en la portada, la cámara salta de cuadro en cuadro.
 
 ## Estructura del proyecto
 
 ```text
 museo-3d/
 ├── index.html    el museo completo
-├── img/          obras a 2048 px, y copias de 1024 px en img/m/
+├── portada.js    el recorrido con scroll de la entrada
+├── img/          obras a 2048 px, copias de 1024 px en img/m/ y recortes cuadrados de la portada en img/portada/
 └── LICENSE
 ```
 

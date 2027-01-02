@@ -36,10 +36,14 @@
 
   /* Entrada */
   #intro {
-    position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
-    background: radial-gradient(ellipse at center, rgba(18,22,31,.5), rgba(18,22,31,.92));
-    color: var(--card); text-align: center; z-index: 4; transition: opacity .8s;
+    position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--night); color: var(--card); text-align: center; z-index: 4; transition: opacity .8s;
   }
+  .intro-hero { min-height: 60svh; display: grid; place-items: center; align-content: center; padding: 48px 16px 24px; }
+  #portada-stage { position: sticky; top: 16px; width: min(100% - 32px, (100svh - 150px) * 4 / 3, 1100px); aspect-ratio: 4 / 3; margin: 0 auto; }
+  #portada-stage canvas { width: 100%; height: 100%; touch-action: pan-y; cursor: default; }
+  #portada-stage canvas:focus-visible { outline: 2px solid var(--gilt); outline-offset: 3px; }
+  .intro-acciones { position: sticky; bottom: 0; padding: 20px 16px; background: linear-gradient(transparent, var(--night) 45%); }
   #intro.hidden { opacity: 0; pointer-events: none; }
   #intro h1 {
     font: 400 clamp(3rem, 11vw, 7.5rem)/.95 "Libre Caslon Text", serif;
@@ -129,9 +133,12 @@
 </head>
 <body>
 <section id="intro" aria-labelledby="titulo">
-  <div>
+  <div class="intro-hero">
     <h1 id="titulo"><span>Galería de los maestros</span>Museo Umbral</h1>
     <p>Dos salas con obras que cambiaron la pintura, colgadas a su tamaño real. Recórrelas y toca un cuadro o su cartela para leer su historia.</p>
+  </div>
+  <div id="portada-track"><div id="portada-stage"></div></div>
+  <div class="intro-acciones">
     <button class="btn" id="entrar">Entrar a la galería</button>
     <p class="carga" id="carga-texto" aria-live="polite">Cargando obras…</p>
     <progress id="carga-barra" max="1" value="0" aria-label="Carga de las obras"></progress>
@@ -188,7 +195,9 @@
 <script type="importmap">
 { "imports": {
   "three": "https://unpkg.com/three@0.160.0/build/three.module.min.js",
-  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+  "gsap": "https://unpkg.com/gsap@3.12.5/index.js",
+  "gsap/": "https://unpkg.com/gsap@3.12.5/"
 } }
 </script>
 <script type="module">
@@ -562,6 +571,20 @@ marker.rotation.x = -Math.PI / 2; scene.add(marker);
 let markerT = 0;
 
 const $ = id => document.getElementById(id);
+
+// Portada con scroll: se carga aparte para que un fallo de la CDN de GSAP no deje sin museo
+const PORTADA = [
+  { img: 'img/portada/noche.jpg', titulo: 'La noche estrellada' },
+  { img: 'img/portada/grito.jpg', titulo: 'El grito' },
+  { img: 'img/portada/beso.jpg', titulo: 'El beso' },
+  { img: 'img/portada/gioconda.jpg', titulo: 'La Gioconda' }, // el último acaba cubriendo el lienzo: sujeto centrado
+];
+let cerrarPortada = null;
+import('./portada.js').then(({ createPortada }) => {
+  if (!intro) return;
+  cerrarPortada = createPortada({ scroller: $('intro'), track: $('portada-track'), stage: $('portada-stage'),
+    actions: document.querySelector('.intro-acciones'), prints: PORTADA, reduceMotion });
+}).catch(() => { $('portada-track').hidden = true; });
 const ficha = $('ficha');
 
 // Carga de las obras: primero las más cercanas a la entrada; progreso visible en la portada y en la barra
@@ -621,6 +644,7 @@ function aviso(text) {
 
 // Teclado: W A S D o flechas para moverse (← → giran), Mayús corre, Enter abre el cuadro de delante, Esc cierra
 addEventListener('keydown', e => {
+  if (intro) return; // en la portada las teclas desplazan la página
   const t = e.target;
   if (t.closest && t.closest('input, textarea, dialog')) return;
   if (t.closest && t.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
@@ -830,6 +854,7 @@ indice.addEventListener('click', e => { if (e.target === indice) indice.close();
 $('entrar').onclick = () => {
   $('intro').classList.add('hidden');
   intro = false; showLoad();
+  if (cerrarPortada) { const c = cerrarPortada; cerrarPortada = null; setTimeout(c, reduceMotion ? 0 : 800); } // tras el fundido
   tween = { from: camera.position.clone(), to: new THREE.Vector3(0, EYE, L1 - 6), yaw0: yaw, yaw1: yaw, pitch0: 0, pitch1: 0, t: 0, d: reduceMotion ? 0.001 : 2.4 };
   el.focus({ preventScroll: true });
 };
@@ -844,8 +869,8 @@ const clock = new THREE.Clock();
 const ease = t => 1 - Math.pow(1 - t, 3);
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05);
-  if (intro) yaw = Math.sin(clock.elapsedTime * .2) * .12; // leve vaivén tras la portada
-  else for (const it of items) if (!it.hd && camera.position.distanceToSquared(it.group.position) < 49) upgrade(it); // a menos de 7 m
+  if (intro) return; // la portada tapa el museo: no se dibuja
+  for (const it of items) if (!it.hd && camera.position.distanceToSquared(it.group.position) < 49) upgrade(it); // a menos de 7 m
 
   if (tween) {
     tween.t += dt / tween.d;
