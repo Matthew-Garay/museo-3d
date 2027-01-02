@@ -39,10 +39,13 @@
     position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;
     background: var(--night); color: var(--card); text-align: center; z-index: 4; transition: opacity .8s;
   }
-  .intro-hero { min-height: 60svh; display: grid; place-items: center; align-content: center; padding: 48px 16px 24px; }
+  .intro-hero { min-height: 52svh; display: grid; place-items: center; align-content: center; padding: 48px 16px 24px; }
   #portada-stage { position: sticky; top: 16px; width: min(100% - 32px, (100svh - 150px) * 4 / 3, 1100px); aspect-ratio: 4 / 3; margin: 0 auto; }
   #portada-stage canvas { width: 100%; height: 100%; touch-action: pan-y; cursor: default; }
   #portada-stage canvas:focus-visible { outline: 2px solid var(--gilt); outline-offset: 3px; }
+  #intro .pista { margin: 0 auto; font-size: .9rem; color: var(--gilt); transition: opacity .4s; }
+  #intro .pista::after { content: ""; display: block; width: 1px; height: 40px; margin: .8rem auto 0; background: linear-gradient(var(--gilt), transparent); }
+  #intro .pista.oculta { opacity: 0; }
   .intro-acciones { position: sticky; bottom: 0; padding: 20px 16px; background: linear-gradient(transparent, var(--night) 45%); }
   #intro.hidden { opacity: 0; pointer-events: none; }
   #intro h1 {
@@ -136,6 +139,7 @@
   <div class="intro-hero">
     <h1 id="titulo"><span>Galería de los maestros</span>Museo Umbral</h1>
     <p>Dos salas con obras que cambiaron la pintura, colgadas a su tamaño real. Recórrelas y toca un cuadro o su cartela para leer su historia.</p>
+    <p class="pista" id="pista">Desplázate hacia abajo para recorrer la entrada</p>
   </div>
   <div id="portada-track"><div id="portada-stage"></div></div>
   <div class="intro-acciones">
@@ -149,6 +153,7 @@
   <p class="chip" id="sala" aria-live="polite"></p>
   <button class="btn" id="abrir-indice" aria-haspopup="dialog">Índice de obras</button>
   <button class="btn" id="visita" aria-pressed="false">Visita guiada</button>
+  <button class="btn" id="sonido" aria-pressed="false">Activar sonido</button>
   <p class="chip" id="estado-carga" hidden></p>
   <p class="chip" id="aviso" role="status" hidden></p>
   <p class="chip" id="help">
@@ -358,6 +363,13 @@ function washLight(from, to) {
 washLight(new THREE.Vector3(4, 9, 0), new THREE.Vector3(-WX, 1.5, 0));   // pared izquierda
 washLight(new THREE.Vector3(-4, 9, 0), new THREE.Vector3(WX, 1.5, 0));   // pared derecha
 washLight(new THREE.Vector3(0, 9, 8), new THREE.Vector3(0, 1.5, -8));    // paredes que miran a la entrada
+// La pared de la entrada y la cara del tabique que da a la sala 2
+// en la sala 2, solo los tramos junto a la puerta: un foco hacia el hueco brillaría en el suelo visto desde la sala 1
+for (const [x, from, to, angle, power] of [[0, L1 - 2.2, L1, 1.15, 3.5], [-3.8, -2, 0, .7, 2.5], [3.8, -2, 0, .7, 2.5]]) {
+  const l = new THREE.SpotLight('#fff0dc', power, 0, angle, .7, 0);
+  l.position.set(x, ROOM.h - .3, from); l.target.position.set(x, 2.2, to);
+  scene.add(l, l.target);
+}
 
 function canvasTex(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -438,14 +450,112 @@ for (const [sala, z, ry] of [[2, .16, 0], [1, -.16, Math.PI]]) {
   signs.push({ t, sala });
 }
 
-// Bancos de madera oscura, uno por sala
+// Obstáculos del suelo (bancos, pedestales): rectángulos en planta que no se pueden atravesar
+const obstacles = [];
+const blocked = (x, z) => obstacles.some(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1);
+function obstacle(x, z, w, d) { const m = .35; obstacles.push({ x0: x - w / 2 - m, x1: x + w / 2 + m, z0: z - d / 2 - m, z1: z + d / 2 + m }); }
+
+// Bancos de madera oscura con asiento de cuero, dos por sala
 const benchMat = mat({ color: '#2b2119', roughness: .45, envMapIntensity: .4 });
-for (const z of [L1 / 2, -L2 / 2]) {
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1, .08, 3), benchMat); seat.position.set(0, .46, z); scene.add(seat);
+const leatherMat = mat({ color: '#3A1E1A', roughness: .55, envMapIntensity: .3 });
+for (const z of [L1 * .3, L1 * .7, -L2 * .3, -L2 * .7]) {
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1, .08, 3), benchMat); seat.position.set(0, .42, z); scene.add(seat);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(.92, .07, 2.9), leatherMat); pad.position.set(0, .495, z); scene.add(pad);
   for (const dz of [-1.3, 1.3]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(.9, .42, .08), benchMat); leg.position.set(0, .21, z + dz); scene.add(leg);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(.9, .38, .08), benchMat); leg.position.set(0, .19, z + dz); scene.add(leg);
+  }
+  obstacle(0, z, 1, 3);
+}
+
+// Vasijas clásicas sobre pedestal en las esquinas libres de cada sala
+const terracotta = canvasTex(512, 512, (g, S) => { // barro con bandas y friso negros
+  g.fillStyle = '#A4582F'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#1C1410';
+  for (const [y, h] of [[.08, .05], [.3, .03], [.62, .03], [.8, .06]]) g.fillRect(0, y * S, S, h * S);
+  for (let x = 0; x < S; x += 32) { g.fillRect(x, .36 * S, 14, .22 * S); g.fillRect(x + 14, .36 * S, 18, .04 * S); } // friso
+});
+const URN_MATS = [
+  mat({ map: terracotta, roughness: .7, envMapIntensity: .3 }),
+  mat({ color: '#4F5B3E', metalness: .85, roughness: .45 }),   // bronce con pátina
+  mat({ color: '#E8E3D8', roughness: .35, envMapIntensity: .5 }), // mármol
+];
+const URNS = [ // perfiles (radio, altura) en metros: ánfora y crátera
+  [[0, 0], [.12, 0], [.14, .04], [.1, .08], [.17, .22], [.23, .42], [.2, .6], [.12, .74], [.075, .82], [.085, .88], [.12, .9], [0, .9]],
+  [[0, 0], [.11, 0], [.11, .05], [.06, .1], [.1, .2], [.22, .32], [.29, .48], [.3, .57], [.26, .59], [0, .59]],
+].map(pts => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 48));
+const plinthMat = mat({ color: '#D9D3C7', roughness: .6, envMapIntensity: .3 });
+const plinthGeo = new THREE.BoxGeometry(.7, 1.05, .7), capGeo = new THREE.BoxGeometry(.8, .06, .8);
+const CX = ROOM.w / 2 - 1.2;
+[[-CX, L1 - 1.2], [CX, L1 - 1.2], [-CX, 1.2], [CX, 1.2], [-CX, -1.2], [CX, -1.2], [-CX, -L2 + 1.2], [CX, -L2 + 1.2]].forEach(([x, z], k) => {
+  const p = new THREE.Mesh(plinthGeo, plinthMat); p.position.set(x, .525, z); scene.add(p);
+  const c = new THREE.Mesh(capGeo, plinthMat); c.position.set(x, 1.08, z); scene.add(c);
+  const u = new THREE.Mesh(URNS[k % 2], URN_MATS[k % 3]); u.position.set(x, 1.11, z); u.rotation.y = k; scene.add(u);
+  obstacle(x, z, .8, .8);
+});
+
+// Catenarias de terciopelo delante de las obras más visitadas
+const brassMat = mat({ color: '#B8924F', metalness: 1, roughness: .3 });
+const velvetMat = mat({ color: '#6E1622', roughness: .9, envMapIntensity: .1 });
+const postGeo = new THREE.CylinderGeometry(.022, .022, .9, 16), baseGeo = new THREE.CylinderGeometry(.15, .17, .04, 32), knobGeo = new THREE.SphereGeometry(.04, 16, 12);
+function stanchions(it) {
+  const n = new THREE.Vector3(Math.sin(it.ry), 0, Math.cos(it.ry)), t = new THREE.Vector3(n.z, 0, -n.x);
+  const half = it.ow / 2 + .3, c = new THREE.Vector3(it.x, 0, it.z).addScaledVector(n, 1);
+  const posts = [-half, 0, half].map(s => c.clone().addScaledVector(t, s));
+  for (const p of posts) {
+    const post = new THREE.Mesh(postGeo, brassMat); post.position.set(p.x, .47, p.z); scene.add(post);
+    const base = new THREE.Mesh(baseGeo, brassMat); base.position.set(p.x, .02, p.z); scene.add(base);
+    const knob = new THREE.Mesh(knobGeo, brassMat); knob.position.set(p.x, .94, p.z); scene.add(knob);
+  }
+  for (let k = 0; k < 2; k++) {
+    const a = posts[k].clone().setY(.88), b = posts[k + 1].clone().setY(.88), mid = a.clone().lerp(b, .5).setY(.72);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 24, .018, 8), velvetMat));
   }
 }
+items.filter(it => ['meninas', 'delicias', 'gioconda'].some(n => it.o.img.includes(n))).forEach(stanchions);
+
+// Texto de sala en la pared, nada más entrar en cada una
+const SALA_TEXTO = {
+  1: 'Dos pintores de corte separados por un siglo. Velázquez pintó la luz y el aire de los palacios de Felipe IV; Goya retrató a la misma corte y después la guerra, el miedo y la oscuridad de sus últimos años.',
+  2: 'Más de cuatrocientos años de pintura: del Renacimiento de Botticelli y Leonardo a Vermeer y El Bosco, y de ahí a Hokusai, Monet, Van Gogh, Munch y el oro de Klimt.',
+};
+function drawSalaText(g, sala) {
+  const [num, tema] = SALAS[sala].split(': ');
+  g.clearRect(0, 0, 1024, 640); g.textBaseline = 'alphabetic';
+  g.fillStyle = '#C9A24E'; g.font = '600 40px "Instrument Sans", sans-serif'; g.fillText(num, 0, 60);
+  g.fillStyle = '#EDE7DD'; g.font = '92px "Libre Caslon Text", serif'; g.fillText(tema, 0, 170);
+  g.fillStyle = '#C3C8D0'; g.font = '36px "Instrument Sans", sans-serif';
+  let y = 260, line = '';
+  for (const w of SALA_TEXTO[sala].split(' ')) {
+    if (g.measureText(line + w).width > 900) { g.fillText(line, 0, y); line = ''; y += 54; }
+    line += w + ' ';
+  }
+  g.fillText(line, 0, y);
+}
+for (const [sala, z] of [[1, L1 - 1.9], [2, -1.9]]) {
+  const t = canvasTex(1024, 640, g => drawSalaText(g, sala));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.625), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
+  m.position.set(-WX + .01, 1.75, z); m.rotation.y = Math.PI / 2; scene.add(m);
+  signs.push({ t, sala, draw: drawSalaText });
+}
+
+// Cartel de salida sobre la entrada
+const exitTex = canvasTex(512, 192, g => {
+  g.fillStyle = '#0E7A3E'; g.fillRect(0, 0, 512, 192);
+  g.fillStyle = '#F2FFF6'; g.font = '700 84px "Instrument Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('SALIDA', 256, 100);
+});
+const exitMats = Array(6).fill(trimMat);
+exitMats[4] = new THREE.MeshBasicMaterial({ map: exitTex, toneMapped: false }); // cara frontal de la caja
+const exitSign = new THREE.Mesh(new THREE.BoxGeometry(.8, .3, .06), exitMats);
+exitSign.position.set(0, 3.4, L1 - .05); exitSign.rotation.y = Math.PI; scene.add(exitSign);
+
+// Motas de polvo flotando en la luz
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(600 * 3);
+for (let k = 0; k < 600; k++) dustPos.set([(Math.random() - .5) * (ROOM.w - 1), .4 + Math.random() * (ROOM.h - 1), -L2 + Math.random() * ROOM.l], k * 3);
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#FFE9C4', size: .014, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending }));
+scene.add(dust);
 
 // Marcos: relieve y pátina dibujados en canvas
 const bump = canvasTex(256, 256, (g, S) => {
@@ -558,10 +668,10 @@ for (const s of [-1, 1]) for (const [len, z] of [[L1 - 2, L1 / 2], [L2 - 2, -L2 
 const backRail = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w - 4, .04, .04), fixtureMat);
 backRail.position.set(0, ROOM.h - .14, -L2 + 2); scene.add(backRail);
 // Redibuja cartelas y rótulos cuando llegan las fuentes web (el primer dibujo usa las del sistema)
-Promise.all(['700 68px "Libre Caslon Text"', 'italic 56px "Libre Caslon Text"', '46px "Instrument Sans"', '600 44px "Instrument Sans"'].map(f => document.fonts.load(f)))
+Promise.all(['700 68px "Libre Caslon Text"', '92px "Libre Caslon Text"', 'italic 56px "Libre Caslon Text"', '46px "Instrument Sans"', '600 44px "Instrument Sans"'].map(f => document.fonts.load(f)))
   .then(() => {
     placards.forEach(({ tex, o }) => { drawPlacard(tex.image.getContext('2d'), o); tex.needsUpdate = true; });
-    signs.forEach(({ t, sala }) => { drawSign(t.image.getContext('2d'), sala); t.needsUpdate = true; });
+    signs.forEach(({ t, sala, draw = drawSign }) => { draw(t.image.getContext('2d'), sala); t.needsUpdate = true; });
   })
   .catch(() => {});
 
@@ -574,12 +684,13 @@ const $ = id => document.getElementById(id);
 
 // Portada con scroll: se carga aparte para que un fallo de la CDN de GSAP no deje sin museo
 const PORTADA = [
-  { img: 'img/portada/noche.jpg', titulo: 'La noche estrellada' },
-  { img: 'img/portada/grito.jpg', titulo: 'El grito' },
-  { img: 'img/portada/beso.jpg', titulo: 'El beso' },
-  { img: 'img/portada/gioconda.jpg', titulo: 'La Gioconda' }, // el último acaba cubriendo el lienzo: sujeto centrado
+  { img: 'img/portada/meninas.jpg', titulo: 'Las meninas' },
+  { img: 'img/portada/majavestida.jpg', titulo: 'La maja vestida' },
+  { img: 'img/portada/mayo.jpg', titulo: 'El tres de mayo de 1808 en Madrid' },
+  { img: 'img/portada/perla.jpg', titulo: 'La joven de la perla' }, // el último acaba cubriendo el lienzo: sujeto centrado
 ];
 let cerrarPortada = null;
+$('intro').addEventListener('scroll', e => { $('pista').classList.toggle('oculta', e.target.scrollTop > 40); }, { passive: true });
 import('./portada.js').then(({ createPortada }) => {
   if (!intro) return;
   cerrarPortada = createPortada({ scroller: $('intro'), track: $('portada-track'), stage: $('portada-stage'),
@@ -692,6 +803,7 @@ const clampX = x => THREE.MathUtils.clamp(x, -ROOM.w / 2 + .6, ROOM.w / 2 - .6);
 const clampZ = z => THREE.MathUtils.clamp(z, -L2 + .6, L1 - .6);
 function walkTo(p) {
   const to = new THREE.Vector3(clampX(p.x), EYE, clampZ(p.z));
+  if (blocked(to.x, to.z)) return aviso('Ahí hay un banco o un pedestal. Toca el suelo libre para caminar.');
   if (Math.abs(to.z) < .5 && Math.abs(to.x) > DOOR.w / 2 - .4) to.z = p.z >= 0 ? .5 : -.5; // no pegarse al tabique
   const via = crosses(camera.position.z, to.z) ? DOORWAY : null;
   const dist = via ? camera.position.distanceTo(via) + via.distanceTo(to) : camera.position.distanceTo(to);
@@ -758,6 +870,28 @@ function setTour(on) {
   aviso('Visita guiada: toca la pantalla o pulsa una tecla para detenerla.');
 }
 $('visita').onclick = () => setTour(!tour);
+
+// Sonido ambiente de sala: ruido marrón filtrado, generado en el navegador (sin archivos); apagado hasta que se pide
+let audio = null;
+$('sonido').onclick = () => {
+  if (!audio) {
+    const ctx = new AudioContext(), len = ctx.sampleRate * 6, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const drift = d[len - 1] - d[0];
+    for (let i = 0; i < len; i++) d[i] -= drift * i / len; // sin chasquido al repetir el bucle
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    src.connect(lp).connect(gain).connect(ctx.destination); src.start();
+    audio = { ctx, gain, on: false };
+  }
+  audio.on = !audio.on;
+  audio.ctx.resume();
+  audio.gain.gain.setTargetAtTime(audio.on ? .35 : 0, audio.ctx.currentTime, .4);
+  $('sonido').setAttribute('aria-pressed', String(audio.on));
+  $('sonido').textContent = audio.on ? 'Quitar sonido' : 'Activar sonido';
+};
 
 // Enter: el cuadro más centrado en la vista, en la misma sala y a menos de 25 m
 function openFacing() {
@@ -902,6 +1036,11 @@ renderer.setAnimationLoop(() => {
       if (Math.abs(nx) > DOOR.w / 2 - .35 && (Math.abs(nz) < .45 || crosses(camera.position.z, nz))) {
         if (Math.abs(camera.position.z) < .45) nx = camera.position.x; else nz = camera.position.z;
       }
+      if (blocked(nx, nz)) { // se desliza por el borde del banco o pedestal en vez de pararse en seco
+        if (!blocked(nx, camera.position.z)) nz = camera.position.z;
+        else if (!blocked(camera.position.x, nz)) nx = camera.position.x;
+        else { nx = camera.position.x; nz = camera.position.z; }
+      }
       camera.position.x = nx; camera.position.z = nz;
       camera.position.y += (EYE - camera.position.y) * Math.min(1, dt * 4); // al salir del detalle vuelve a la altura de los ojos
       zoomed = -1;
@@ -910,6 +1049,7 @@ renderer.setAnimationLoop(() => {
   }
   const now = camera.position.z > 0 ? 1 : 2;
   if (now !== sala) { sala = now; $('sala').textContent = SALAS[sala]; }
+  if (!reduceMotion) dust.position.y = Math.sin(clock.elapsedTime * .07) * .25;
   if (markerT > 0) { markerT -= dt * 1.2; marker.material.opacity = Math.max(0, markerT) * .9; }
   camera.rotation.set(pitch, yaw, 0); // pitch > 0 = mirar arriba
   renderer.render(scene, camera);

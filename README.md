@@ -57,6 +57,7 @@ Después abre <http://localhost:8000>.
 - **Ver una obra:** clic en el cuadro o en su cartela, o `Enter` para abrir el que tienes delante. Con *Obra anterior* y *Obra siguiente* recorres el museo entero.
 - **Ver de cerca:** doble clic en cualquier punto de un cuadro, o el botón *Ver de cerca* de la ficha, acerca la vista a ese detalle. `Esc` vuelve a la ficha.
 - **Visita guiada:** recorre las 25 obras en orden, con una pausa de 9 segundos en cada una. Se detiene al tocar la pantalla o pulsar una tecla.
+- **Sonido:** *Activar sonido* pone un ambiente de sala suave, generado en el navegador; empieza apagado.
 - **Índice de obras:** lista de las 25 obras por sala, con buscador por título o artista.
 - **En el móvil:** *Ocultar ficha* la pliega para ver la obra entera.
 - **Enlazar una obra:** añade `#obra=N` a la dirección, por ejemplo [`#obra=6`](https://matthew-garay.github.io/museo-3d/#obra=6) para Las meninas.
@@ -68,7 +69,8 @@ Un `index.html` con [Three.js](https://threejs.org/) 0.160 y la portada en `port
 - Cada cuadro se cuelga a su tamaño real a partir de sus medidas, y cada sala se alarga sola para que quepan todas sus obras.
 - Los marcos son tres anillos biselados (moldura, filete e interior) en tres estilos: oro con pátina, ébano y madera con paspartú.
 - La luz es un baño uniforme por pared, con un halo suave tras cada obra: sin un foco por cuadro, funciona bien en móviles.
-- Las cartelas, los rótulos, el suelo de roble y la pátina del oro se dibujan en `<canvas>`.
+- Las cartelas, los rótulos, los textos de sala, el suelo de roble y la pátina del oro se dibujan en `<canvas>`.
+- Cada sala tiene bancos con asiento de cuero, vasijas clásicas sobre pedestales en las esquinas (torneadas con `LatheGeometry`), catenarias de terciopelo ante Las meninas, El jardín de las delicias y la Gioconda, un cartel de salida y motas de polvo en el aire. Bancos y pedestales no se atraviesan.
 - Todas las obras arrancan con copias ligeras de 1024 px (`img/m/`, 3,7 MB en total), las cercanas a la entrada primero; la versión de 2048 px solo se descarga al acercarse a menos de 7 m o al abrir la ficha, y nunca en móviles.
 - Con la ficha abierta, el encuadre se desplaza al espacio libre: a la izquierda en escritorio, arriba en el móvil.
 - La portada recorre un camino Catmull-Rom entre paredes y arcos: 3550 px de scroll con 0,38 s de suavizado, el 81,5 % para el trayecto y el 18,2 % para el acercamiento final (`power2.inOut`). Se carga aparte y se desmonta al entrar, así que un fallo de la CDN de GSAP no deja sin museo.

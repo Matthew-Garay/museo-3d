@@ -60,7 +60,10 @@ export function createPortada({ scroller, track, stage, actions, prints, reduceM
   walnut.wrapS = walnut.wrapT = THREE.RepeatWrapping; walnut.repeat.set(W / 2.5, 34 / 2.5);
   const mWall = new THREE.MeshStandardMaterial({ color: '#262F40', roughness: .92 });
   const mCeil = new THREE.MeshStandardMaterial({ color: '#141922', roughness: 1 });
-  const mFloor = new THREE.MeshStandardMaterial({ map: walnut, roughness: .45 });
+  const mFloor = new THREE.MeshStandardMaterial({ map: walnut, roughness: .38, envMap: env, envMapIntensity: .25 });
+  const mTrim = new THREE.MeshStandardMaterial({ color: '#1A2130', roughness: .6 });
+  const mLeather = new THREE.MeshStandardMaterial({ color: '#3A1E1A', roughness: .55 });
+  const mSky = new THREE.MeshBasicMaterial({ color: '#6F6B63' });
   const mBrass = new THREE.MeshStandardMaterial({ color: '#B8924F', metalness: 1, roughness: .3, envMap: env });
   const mGilt = new THREE.MeshStandardMaterial({ color: '#C9A24E', metalness: .85, roughness: .35, envMap: env });
   const mSeat = new THREE.MeshStandardMaterial({ color: '#3B2416', roughness: .5 });
@@ -79,6 +82,18 @@ export function createPortada({ scroller, track, stage, actions, prints, reduceM
   arch.holes.push(hole);
   const archGeo = new THREE.ExtrudeGeometry(arch, { depth: .3, bevelEnabled: false, curveSegments: 32 }).translate(0, 0, -.15);
   for (const z of ARCHES) add(archGeo, mWall, 0, 0, z);
+  // Moldura del arco: el contorno del hueco con un borde de 12 cm que sobresale por las dos caras
+  const trimShape = new THREE.Shape().moveTo(-1.22, 0).lineTo(1.22, 0).lineTo(1.22, 2.2).absarc(0, 2.2, 1.22, 0, Math.PI, false).lineTo(-1.22, 0);
+  trimShape.holes.push(hole);
+  const trimGeo = new THREE.ExtrudeGeometry(trimShape, { depth: .38, bevelEnabled: false, curveSegments: 32 }).translate(0, 0, -.19);
+  for (const z of ARCHES) add(trimGeo, mTrim, 0, 0, z);
+  // Zócalo y cornisa en las paredes largas y en la del fondo
+  for (const [y, h, d] of [[.09, .18, .03], [H - .08, .16, .07]]) {
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(d, h, len), mTrim, sx * (W / 2 - d / 2), y, (3 + END) / 2);
+    add(new THREE.BoxGeometry(W, h, d), mTrim, 0, y, END + d / 2);
+  }
+  // Claraboya a lo largo del techo
+  add(new THREE.PlaneGeometry(1.1, len - 1), mSky, 0, H - .01, (3 + END) / 2).rotation.x = Math.PI / 2;
 
   // Cuadros con marco dorado, lámpara de latón y foco cálido
   const printMeshes = [], texLoader = new THREE.TextureLoader();
@@ -105,11 +120,12 @@ export function createPortada({ scroller, track, stage, actions, prints, reduceM
     scene.add(spot, spot.target);
   });
   // Bancos frente a cada cuadro, contra la pared opuesta
-  const seatGeo = new THREE.BoxGeometry(1.6, .08, .45), legGeo = new THREE.BoxGeometry(.06, .42, .4);
+  const seatGeo = new THREE.BoxGeometry(1.6, .08, .45), padGeo = new THREE.BoxGeometry(1.52, .07, .4), legGeo = new THREE.BoxGeometry(.06, .38, .4);
   SPOTS.slice(0, 3).forEach(s => {
     const b = new THREE.Group(); b.position.set(-s.n[0] * (W / 2 - .45), 0, s.pos[2]); b.rotation.y = Math.PI / 2; scene.add(b);
-    const seat = new THREE.Mesh(seatGeo, mSeat); seat.position.y = .46; b.add(seat);
-    for (const x of [-.7, .7]) { const l = new THREE.Mesh(legGeo, mLeg); l.position.set(x, .21, 0); b.add(l); }
+    const seat = new THREE.Mesh(seatGeo, mSeat); seat.position.y = .42; b.add(seat);
+    const pad = new THREE.Mesh(padGeo, mLeather); pad.position.y = .495; b.add(pad);
+    for (const x of [-.7, .7]) { const l = new THREE.Mesh(legGeo, mLeg); l.position.set(x, .19, 0); b.add(l); }
   });
   // Focos cálidos del pasillo sobre los arcos
   for (const z of [...ARCHES, 1]) {
